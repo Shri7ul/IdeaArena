@@ -1,0 +1,465 @@
+"""Debate pipeline: scout -> builders -> critics -> moderator -> rounds -> fresh judge."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable
+
+from .config import Config, Redactor, load_tavily_keys
+from .keys import KeyPool
+from .models import (
+    CriticOutput,
+    Decision,
+    FeasibilityOutput,
+    FreshJudgeOutput,
+    Idea,
+    InnovationOutput,
+    ModeratorOutput,
+    OpenIssue,
+    RunInput,
+    ScoutResult,
+    UserValueOutput,
+    overall_score,
+)
+from .prompts import (
+    builder_messages,
+    critic_messages,
+    fresh_judge_messages,
+    ideator_messages,
+    moderator_messages,
+)
+from .report import write_outputs
+from .router import (
+    ModelChoice,
+    Router,
+    RouterError,
+    fetch_all_models,
+    resolve_role_models,
+)
+from .scout import run_scout
+
+BUILDER_ROLES = ["builder_user_value", "builder_feasibility", "builder_innovation"]
+CRITIC_ROLES = ["critic_judge", "critic_loopholes", "critic_existing"]
+REQUIRED_ROLES = BUILDER_ROLES + CRITIC_ROLES + ["moderator", "fresh_judge"]
+
+
+class PipelineError(RuntimeError):
+    """Raised when the run cannot proceed (no models, missing roles, ...)."""
+
+
+@dataclass
+class RunResult:
+    out_dir: Path
+    final_path: Path
+    debate_path: Path
+    scores_path: Path
+    final_score: float
+    moderator_score: float
+    rounds_run: int
+    stop_reason: str
+    calls_used: int
+    scores: dict[str, Any]
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        text = str(item).strip()
+        if text and text not in seen:
+            seen.add(text)
+            out.append(text)
+    return out
+
+
+def _first_line(text: str, limit: int = 160) -> str:
+    for line in text.splitlines():
+        line = line.strip().lstrip("#-* ").strip()
+        if line:
+            return line[:limit]
+    return ""
+
+
+def _apply_builder_output(merged: Idea, role: str, out: Any) -> None:
+    if role == "builder_user_value":
+        merged.problem = out.problem
+        merged.solution = out.solution
+        merged.value_proposition = out.value_proposition
+        if out.target_users:
+            merged.target_users = list(out.target_users)
+        if not merged.usp.strip():
+            merged.usp = out.value_proposition
+    elif role == "builder_feasibility":
+        merged.architecture = out.architecture
+        merged.mvp_scope = list(out.mvp_scope)
+        merged.tech_stack = list(out.tech_stack)
+        merged.risks = list(out.risks)
+    elif role == "builder_innovation":
+        merged.title = out.title
+        merged.one_liner = out.one_liner
+        merged.usp = out.usp
+        if out.pitch.strip():
+            merged.pitch = out.pitch
+
+
+def _preserve_missing(updated: Idea, previous: Idea) -> Idea:
+    """Fill fields the moderator accidentally left blank from the previous idea."""
+    text_fields = (
+        "title",
+        "one_liner",
+        "problem",
+        "solution",
+        "usp",
+        "value_proposition",
+        "pitch",
+        "architecture",
+    )
+    list_fields = ("target_users", "mvp_scope", "tech_stack")
+    for field in text_fields:
+        if not str(getattr(updated, field)).strip() and str(getattr(previous, field)).strip():
+            setattr(updated, field, getattr(previous, field))
+    for field in list_fields:
+        if not getattr(updated, field) and getattr(previous, field):
+            setattr(updated, field, list(getattr(previous, field)))
+    return updated
+
+
+def _resolve_output_dir(runs_dir: str | Path, timestamp: str | None) -> tuple[Path, str]:
+    ts = timestamp or datetime.now().strftime("%Y%m%d-%H%M%S")
+    base = Path(runs_dir)
+    out = base / ts
+    suffix = 2
+    while out.exists():
+        out = base / f"{ts}-{suffix}"
+        suffix += 1
+    return out, out.name
+
+
+def run_pipeline(
+    inp: RunInput,
+    config: Config,
+    pool: KeyPool,
+    *,
+    runs_dir: str | Path = "runs",
+    completion_fn: Callable[..., Any] | None = None,
+    http_get: Callable[..., Any] | None = None,
+    http_post: Callable[..., Any] | None = None,
+    tavily_keys: list[str] | None = None,
+    notify: Callable[[str], None] | None = None,
+    timestamp: str | None = None,
+) -> RunResult:
+    def say(msg: str) -> None:
+        if notify:
+            notify(msg)
+
+    limits = config.limits
+    max_rounds = max(1, min(3, int(limits.max_rounds)))
+    if tavily_keys is None:
+        tavily_keys = load_tavily_keys()
+    redactor = Redactor(pool.all_values() + list(tavily_keys or []))
+    warnings: list[str] = []
+
+    def warn(msg: str) -> None:
+        safe = redactor(msg)
+        warnings.append(safe)
+        say(f"Warning: {safe}")
+
+    # 1. Live model discovery + role resolution
+    say("Fetching live model lists from providers...")
+    models_by_provider, fetch_warnings = fetch_all_models(config, pool, redactor=redactor, http_get=http_get)
+    for w in fetch_warnings:
+        warn(w)
+    resolved, resolve_warnings = resolve_role_models(config, pool, models_by_provider)
+    for w in resolve_warnings:
+        warn(w)
+
+    needed_roles = list(REQUIRED_ROLES)
+    if not inp.idea.strip():
+        needed_roles = ["ideator"] + needed_roles
+    missing = [r for r in needed_roles if r not in resolved]
+    if missing:
+        raise PipelineError(
+            "No live model could be resolved for role(s): "
+            + ", ".join(missing)
+            + ". Check API keys and provider connectivity."
+        )
+    if not any(pool.has_keys(p) for p in config.providers):
+        raise PipelineError("No provider API keys configured.")
+
+    say(
+        "Models: "
+        + ", ".join(f"{r}={m.label}" for r, m in resolved.items())
+    )
+
+    router = Router(
+        config,
+        pool,
+        models_by_provider,
+        resolved,
+        completion_fn=completion_fn,
+        redactor=redactor,
+        clock=pool.clock,
+    )
+
+    # 2. Scout
+    scout: ScoutResult = run_scout(
+        inp.idea.strip() or inp.theme.strip(),
+        inp.theme,
+        tavily_keys,
+        config,
+        http_post=http_post,
+        redactor=redactor,
+    )
+    if scout.used:
+        say(f"Scout: {len(scout.results)} existing solution(s) found.")
+    else:
+        warn(f"Scout skipped: {scout.skipped_reason}")
+
+    # 3. Initial idea (user-provided or ideator-drafted)
+    if inp.idea.strip():
+        raw = inp.idea.strip()
+        current_idea = Idea(
+            title="Initial idea",
+            one_liner=_first_line(raw),
+            solution=raw,
+            pitch=raw,
+        )
+    else:
+        say("No idea provided — ideator is drafting an initial idea...")
+        current_idea, _ = router.call_json("ideator", ideator_messages(inp, scout), Idea)
+        say(f"Ideator drafted: {current_idea.title or current_idea.one_liner}")
+
+    # 4. Rounds
+    open_issues: list[OpenIssue] = []
+    round_records: list[dict[str, Any]] = []
+    prev_score: float | None = None
+    stop_reason = ""
+    moderator_score = 0.0
+
+    for round_no in range(1, max_rounds + 1):
+        say(f"Round {round_no}/{max_rounds}: builders...")
+
+        # Builders (each returns only its slice; merged into a candidate idea)
+        candidate = current_idea.model_copy(deep=True)
+        builder_records: list[dict[str, Any]] = []
+        builder_outputs: dict[str, dict[str, Any]] = {}
+        for role in BUILDER_ROLES:
+            schema = {
+                "builder_user_value": UserValueOutput,
+                "builder_feasibility": FeasibilityOutput,
+                "builder_innovation": InnovationOutput,
+            }[role]
+            out, res = router.call_json(
+                role,
+                builder_messages(role, current_idea, open_issues, inp, scout),
+                schema,
+            )
+            _apply_builder_output(candidate, role, out)
+            candidate.unverified_claims = _dedupe(
+                list(candidate.unverified_claims) + list(out.unverified_claims)
+            )
+            builder_outputs[role] = out.model_dump()
+            builder_records.append(
+                {
+                    "role": role,
+                    "provider": res.provider,
+                    "model": res.model,
+                    "changes": list(out.changes),
+                    "unverified_claims": list(out.unverified_claims),
+                    "output": out.model_dump(),
+                }
+            )
+
+        # Critics (critique the merged candidate; see only idea + open issues + context)
+        say(f"Round {round_no}/{max_rounds}: critics...")
+        critic_records: list[dict[str, Any]] = []
+        objections: list[dict[str, Any]] = []
+        for role in CRITIC_ROLES:
+            out, res = router.call_json(
+                role,
+                critic_messages(role, candidate, open_issues, inp, scout),
+                CriticOutput,
+            )
+            short = role.replace("critic_", "")
+            record_objs: list[dict[str, Any]] = []
+            for idx, obj in enumerate(out.objections, 1):
+                oid = f"r{round_no}-{short}-{idx}"
+                payload_obj = {
+                    "id": oid,
+                    "source": role,
+                    "severity": obj.severity,
+                    "reason": obj.reason,
+                    "fix": obj.fix,
+                    "target": obj.target,
+                }
+                objections.append(payload_obj)
+                record_objs.append(payload_obj)
+            critic_records.append(
+                {
+                    "role": role,
+                    "provider": res.provider,
+                    "model": res.model,
+                    "verdict": out.verdict,
+                    "objections": record_objs,
+                }
+            )
+
+        # Moderator: rule on every objection, update the idea, score against criteria
+        say(f"Round {round_no}/{max_rounds}: moderator...")
+        mod_out, mod_res = router.call_json(
+            "moderator",
+            moderator_messages(candidate, open_issues, builder_outputs, objections, inp, scout),
+            ModeratorOutput,
+        )
+
+        obj_by_id = {o["id"]: o for o in objections}
+        decided: dict[str, Decision] = {}
+        for d in mod_out.decisions:
+            oid = d.objection_id.strip()
+            if oid not in obj_by_id:
+                for known in obj_by_id:
+                    if known.lower() == oid.lower():
+                        oid = known
+                        break
+            if oid in obj_by_id and oid not in decided:
+                decided[oid] = d.model_copy(update={"objection_id": oid})
+
+        final_decisions: list[Decision] = []
+        pairs: list[tuple[dict[str, Any], Decision]] = []
+        for obj in objections:
+            d = decided.get(obj["id"])
+            if d is None:
+                d = Decision(
+                    objection_id=obj["id"],
+                    decision="accept",
+                    reason="Moderator did not rule on this objection; kept open.",
+                    resolved=False,
+                )
+            final_decisions.append(d)
+            pairs.append((obj, d))
+
+        open_issues = [
+            OpenIssue(
+                id=obj["id"],
+                severity=obj["severity"],
+                reason=obj["reason"],
+                fix=obj["fix"],
+                source=obj["source"],
+                round=round_no,
+            )
+            for obj, d in pairs
+            if d.decision == "accept" and not d.resolved
+        ]
+
+        current_idea = _preserve_missing(mod_out.updated_idea, candidate)
+        score = overall_score(mod_out.criteria_scores)
+        moderator_score = score
+        gain: float | None = None
+        if prev_score is not None:
+            gain = round((score - prev_score) / max(prev_score, 1.0), 4)
+
+        stop_this_round = False
+        round_stop_reason = ""
+        if gain is not None and gain < float(limits.stop_gain_threshold):
+            round_stop_reason = (
+                f"Score gain {gain * 100:.1f}% is below {limits.stop_gain_threshold * 100:.0f}% threshold."
+            )
+            stop_reason = round_stop_reason
+            stop_this_round = True
+        elif round_no == max_rounds:
+            round_stop_reason = f"Reached max rounds ({max_rounds})."
+            stop_reason = round_stop_reason
+
+        round_records.append(
+            {
+                "round": round_no,
+                "score": score,
+                "gain": gain,
+                "criteria_scores": [c.model_dump() for c in mod_out.criteria_scores],
+                "score_rationale": mod_out.score_rationale,
+                "builders": builder_records,
+                "critics": critic_records,
+                "decisions": [d.model_dump() for d in final_decisions],
+                "open_issues": [i.model_dump() for i in open_issues],
+                "updated_idea": current_idea.model_dump(),
+                "moderator": {"provider": mod_res.provider, "model": mod_res.model},
+                "stop_reason": round_stop_reason,
+            }
+        )
+        say(
+            f"Round {round_no}: score {score:.1f}/100"
+            + (f" (gain {gain * 100:+.1f}%)" if gain is not None else "")
+            + f", {len(objections)} objection(s), {len(open_issues)} open issue(s)."
+        )
+        if round_stop_reason:
+            say(f"Stopping: {round_stop_reason}")
+        prev_score = score
+        if stop_this_round:
+            break
+
+    # 5. Fresh judge: sees ONLY the final idea and criteria
+    say("Fresh judge reviewing final idea...")
+    try:
+        fresh, _ = router.call_json(
+            "fresh_judge",
+            fresh_judge_messages(current_idea, inp),
+            FreshJudgeOutput,
+        )
+    except RouterError as exc:
+        msg = redactor(f"Fresh judge failed: {exc}")[:320]
+        warn(msg)
+        fresh = FreshJudgeOutput(
+            criteria_scores=[],
+            verdict="unavailable",
+            summary=msg,
+            remaining_risks=[],
+        )
+
+    fresh_score = overall_score(fresh.criteria_scores) if fresh.criteria_scores else moderator_score
+
+    out_dir, ts = _resolve_output_dir(runs_dir, timestamp)
+    payload: dict[str, Any] = {
+        "timestamp": ts,
+        "input": inp.model_dump(),
+        "config": {
+            "max_rounds": max_rounds,
+            "stop_gain_threshold": float(limits.stop_gain_threshold),
+            "max_tokens_per_call": int(limits.max_tokens_per_call),
+            "max_calls_per_run": int(limits.max_calls_per_run),
+            "max_json_retries": int(limits.max_json_retries),
+        },
+        "rounds": round_records,
+        "rounds_run": len(round_records),
+        "stop_reason": stop_reason,
+        "final_idea": current_idea.model_dump(),
+        "fresh_judge": fresh.model_dump(),
+        "fresh_judge_score": fresh_score,
+        "moderator_score": moderator_score,
+        "models_resolved": {r: {"provider": m.provider, "model": m.model} for r, m in resolved.items()},
+        "models_used": {
+            r: {"provider": m.provider, "model": m.model} for r, m in router.actual_models.items()
+        },
+        "scout": scout.model_dump(),
+        "warnings": warnings,
+        "calls_used": router.calls_used,
+        "call_cap": router.max_calls,
+        "call_log": router.call_log,
+        "key_pool": pool.snapshot(),
+    }
+    paths = write_outputs(out_dir, payload)
+    say(f"Wrote outputs to {out_dir}")
+
+    return RunResult(
+        out_dir=out_dir,
+        final_path=paths["final"],
+        debate_path=paths["debate"],
+        scores_path=paths["scores"],
+        final_score=fresh_score,
+        moderator_score=moderator_score,
+        rounds_run=len(round_records),
+        stop_reason=stop_reason,
+        calls_used=router.calls_used,
+        scores=payload,
+    )
