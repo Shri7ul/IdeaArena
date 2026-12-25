@@ -44,6 +44,19 @@ BUILDER_ROLES = ["builder_user_value", "builder_feasibility", "builder_innovatio
 CRITIC_ROLES = ["critic_judge", "critic_loopholes", "critic_existing"]
 REQUIRED_ROLES = BUILDER_ROLES + CRITIC_ROLES + ["moderator", "fresh_judge"]
 
+# Per-role token requests; Router always caps these by limits.max_tokens_per_call.
+ROLE_MAX_TOKENS = {
+    "ideator": 1400,
+    "builder_user_value": 1400,
+    "builder_feasibility": 1400,
+    "builder_innovation": 1400,
+    "critic_judge": 1600,
+    "critic_loopholes": 1600,
+    "critic_existing": 1600,
+    "moderator": 2600,
+    "fresh_judge": 1800,
+}
+
 
 class PipelineError(RuntimeError):
     """Raised when the run cannot proceed (no models, missing roles, ...)."""
@@ -228,7 +241,9 @@ def run_pipeline(
         )
     else:
         say("No idea provided — ideator is drafting an initial idea...")
-        current_idea, _ = router.call_json("ideator", ideator_messages(inp, scout), Idea)
+        current_idea, _ = router.call_json(
+            "ideator", ideator_messages(inp, scout), Idea, max_tokens=ROLE_MAX_TOKENS["ideator"]
+        )
         say(f"Ideator drafted: {current_idea.title or current_idea.one_liner}")
 
     # 4. Rounds
@@ -255,6 +270,7 @@ def run_pipeline(
                 role,
                 builder_messages(role, current_idea, open_issues, inp, scout),
                 schema,
+                max_tokens=ROLE_MAX_TOKENS[role],
             )
             _apply_builder_output(candidate, role, out)
             candidate.unverified_claims = _dedupe(
@@ -281,6 +297,7 @@ def run_pipeline(
                 role,
                 critic_messages(role, candidate, open_issues, inp, scout),
                 CriticOutput,
+                max_tokens=ROLE_MAX_TOKENS[role],
             )
             short = role.replace("critic_", "")
             record_objs: list[dict[str, Any]] = []
@@ -312,6 +329,7 @@ def run_pipeline(
             "moderator",
             moderator_messages(candidate, open_issues, builder_outputs, objections, inp, scout),
             ModeratorOutput,
+            max_tokens=ROLE_MAX_TOKENS["moderator"],
         )
 
         obj_by_id = {o["id"]: o for o in objections}
@@ -406,6 +424,7 @@ def run_pipeline(
             "fresh_judge",
             fresh_judge_messages(current_idea, inp),
             FreshJudgeOutput,
+            max_tokens=ROLE_MAX_TOKENS["fresh_judge"],
         )
     except RouterError as exc:
         msg = redactor(f"Fresh judge failed: {exc}")[:320]

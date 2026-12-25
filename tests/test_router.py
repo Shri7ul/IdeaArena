@@ -87,6 +87,19 @@ def test_extract_json_rejects_garbage():
         extract_json("no json here at all")
 
 
+def test_extract_json_rejects_truncated_object_instead_of_inner_array():
+    truncated = (
+        '{"decisions": [{"objection_id": "r1-judge-1", "decision": "accept", "reason": "x", "resolved": false}], '
+        '"updated_idea": {"title": "x'
+    )
+    with pytest.raises(JsonParseError):
+        extract_json(truncated)
+
+
+def test_extract_json_falls_back_to_object_after_bracket_prose():
+    assert extract_json('See [note] then {"ok": true}') == {"ok": True}
+
+
 def test_parse_retry_after_sources():
     class H:
         def __init__(self, headers):

@@ -207,10 +207,6 @@ def extract_json(text: str) -> Any:
         if block:
             candidates.append(block)
     candidates.append(s)
-    for opener, closer in (("{", "}"), ("[", "]")):
-        i, j = s.find(opener), s.rfind(closer)
-        if i != -1 and j > i:
-            candidates.append(s[i : j + 1])
 
     decoder = json.JSONDecoder()
     for cand in candidates:
@@ -218,11 +214,19 @@ def extract_json(text: str) -> Any:
             return json.loads(cand)
         except Exception:
             pass
-        for idx, ch in enumerate(cand):
-            if ch not in "{[":
-                continue
+        first_obj = cand.find("{")
+        first_arr = cand.find("[")
+        if first_obj != -1 and (first_arr == -1 or first_obj < first_arr):
+            # The reply starts an object first: only try there. Never descend into
+            # inner arrays of a truncated object (that would accept a partial reply).
+            positions = [first_obj]
+        elif first_arr != -1:
+            positions = [first_arr] + ([first_obj] if first_obj != -1 else [])
+        else:
+            positions = []
+        for pos in positions:
             try:
-                obj, _ = decoder.raw_decode(cand, idx)
+                obj, _ = decoder.raw_decode(cand, pos)
                 return obj
             except Exception:
                 continue
@@ -443,8 +447,17 @@ def match_model(pattern: str, model: str) -> bool:
 
 def _ranked_chat_models(provider: str, ids: list[str]) -> list[str]:
     chat = [m for m in ids if is_chat_model(provider, m)]
+
+    def sort_key(m: str) -> tuple:
+        free = ":free" in m
+        if provider == "gemini":
+            low = m.lower()
+            tier = 0 if "lite" in low else (1 if "flash" in low else 2)
+            return (free, tier, ids.index(m))
+        return (free, 0, ids.index(m))
+
     # Prefer non-free models (less rate limiting), keeping live list order otherwise.
-    return sorted(chat, key=lambda m: (":free" in m, ids.index(m)))
+    return sorted(chat, key=sort_key)
 
 
 def resolve_role_models(
@@ -466,6 +479,10 @@ def resolve_role_models(
                 continue
             ids = _ranked_chat_models(provider, models_by_provider.get(provider, []))
             for pattern in role.prefer:
+                # Exact matches win over prefix/substring matches for the same pattern.
+                if pattern in ids and (provider, pattern) not in used:
+                    chosen = ModelChoice(provider, pattern)
+                    break
                 for m in ids:
                     if match_model(pattern, m) and (provider, m) not in used:
                         chosen = ModelChoice(provider, m)

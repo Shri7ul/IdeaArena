@@ -174,9 +174,10 @@ def critic_messages(
     meta = CRITIC_META[role]
     system = (
         f"You are the {meta['label']} in a hackathon idea arena. Find reasons the idea would FAIL the preliminary "
-        "round. Be harsh, specific, and fair. Every objection MUST include severity (high|medium|low), reason, "
-        "fix (what would fix it), and target (which part of the idea). Do not invent facts, statistics, or "
-        f"specific competitor names; phrase suspicions as risks to verify. {lang_instruction(inp.lang)} "
+        "round. Be harsh, specific, and fair. Return at most 4 objections, strongest first. Every objection MUST "
+        "include severity (high|medium|low), reason, fix (what would fix it), and target (which part of the idea). "
+        "Keep each field to 1-2 short sentences. Do not invent facts, statistics, or specific competitor names; "
+        f"phrase suspicions as risks to verify. {lang_instruction(inp.lang)} "
         f"{JSON_ONLY} Keys: verdict (string), objections (list of {{severity, reason, fix, target}})."
     )
     user = (
@@ -202,7 +203,8 @@ def moderator_messages(
         "resolved=true ONLY if updated_idea already fixes it; otherwise resolved=false so it stays open for the "
         "next round. Merge the useful builder proposals and accepted fixes into a complete updated idea. Score "
         "the updated idea against the judging criteria: one entry per criterion with score 0-100, weight "
-        "(relative importance), and short reason. Do not invent facts, statistics, or citations; keep unverified "
+        "(relative importance), and short reason. Keep updated_idea fields and each reason to 1-2 concise "
+        "sentences so the JSON fits in the token budget. Do not invent facts, statistics, or citations; keep unverified "
         f"claims in unverified_claims. {lang_instruction(inp.lang)} {JSON_ONLY} Keys: decisions (list of "
         "{objection_id, decision: 'accept'|'reject', reason, resolved}), updated_idea (object with keys: "
         f"{IDEA_KEYS}), criteria_scores (list of {{criterion, score, weight, reason}}), score_rationale (string)."

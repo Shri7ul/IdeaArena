@@ -368,6 +368,9 @@ def test_final_md_scores_json_and_no_secret_leaks(tmp_path):
         for value in values:
             assert value not in blob
 
+    # Token cap: per-role requests never exceed limits.max_tokens_per_call (500 in tests).
+    assert arena.calls and all(c["max_tokens"] <= 500 for c in arena.calls)
+
 
 def test_no_models_available_raises_pipeline_error(tmp_path):
     cfg = make_router_config()
