@@ -102,6 +102,8 @@ def classify_error(exc: Exception) -> str:
     text = str(exc).lower()
     if status == 429 or "ratelimit" in name or "rate_limit" in name or "rate limit" in text or "too many requests" in text:
         return "rate_limit"
+    if status == 402 or "requires more credits" in text or "can only afford" in text or "insufficient credits" in text:
+        return "credits"
     if status in (401, 403) or "authentication" in name or "permission" in name or "unauthorized" in text or "invalid api key" in text:
         return "auth"
     if status == 404 or "notfound" in name or "not found" in text or "no longer available" in text or "does not exist" in text:
@@ -579,9 +581,14 @@ class Router:
         self.max_calls = int(self.limits.max_calls_per_run)
         self.call_log: list[dict[str, Any]] = []
         self.actual_models: dict[str, ModelChoice] = {}
+        self.disabled_candidates: set[ModelChoice] = set()
 
     def candidates_for(self, role: str) -> list[ModelChoice]:
-        return build_candidates(role, self.config, self.pool, self.models_by_provider, self.resolved)
+        return [
+            c
+            for c in build_candidates(role, self.config, self.pool, self.models_by_provider, self.resolved)
+            if c not in self.disabled_candidates
+        ]
 
     def _reserve_call(self) -> None:
         if self.calls_used >= self.max_calls:
@@ -625,6 +632,8 @@ class Router:
     ) -> CallResult:
         tried_keys: set[int] = set()
         transient_failures = 0
+        terminal_failures = 0
+        non_terminal_failures = 0
         errors: list[str] = []
         while True:
             key = self.pool.next_available(cand.provider, exclude=tried_keys)
@@ -673,28 +682,40 @@ class Router:
                         max_seconds=float(self.limits.max_retry_after_seconds),
                     )
                     self.pool.mark_cooldown(key, seconds)
+                    non_terminal_failures += 1
                     errors.append(f"{cand.provider}/{cand.model}: 429 (key #{key.index} cooled {seconds:.1f}s)")
                     continue  # next key for the same model
                 if kind == "auth":
                     self.pool.mark_cooldown(key, float(self.limits.max_retry_after_seconds))
+                    non_terminal_failures += 1
                     errors.append(f"{cand.provider}/{cand.model}: auth error (key #{key.index} cooled)")
                     continue
-                if kind == "model_unavailable":
-                    errors.append(f"{cand.provider}/{cand.model}: model unavailable ({safe})")
-                    break
+                if kind in ("model_unavailable", "credits"):
+                    # May be key/account-specific (e.g. Gemini model access differs per key),
+                    # so try the next key before giving up on this model.
+                    terminal_failures += 1
+                    label = "model unavailable" if kind == "model_unavailable" else "insufficient credits"
+                    errors.append(f"{cand.provider}/{cand.model}: {label} ({safe})")
+                    continue
                 if kind == "bad_request":
+                    terminal_failures += 1
                     errors.append(f"{cand.provider}/{cand.model}: bad request ({safe})")
                     break
                 if kind == "empty":
+                    non_terminal_failures += 1
                     errors.append(f"{cand.provider}/{cand.model}: empty response")
                     break
                 # timeout / transient / unknown: limited retries, then next candidate
                 transient_failures += 1
+                non_terminal_failures += 1
                 errors.append(f"{cand.provider}/{cand.model}: {kind} ({safe})")
                 if transient_failures >= 2:
                     break
                 tried_keys.discard(key.index)
                 continue
+        if terminal_failures > 0 and non_terminal_failures == 0:
+            # Every key failed for a model-level reason: skip this model for the rest of the run.
+            self.disabled_candidates.add(cand)
         raise CandidateFailed("; ".join(errors[-4:]))
 
     def call_text(

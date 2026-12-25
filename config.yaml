@@ -55,8 +55,8 @@ roles:
     provider: openrouter
     prefer: ["mistralai/mistral-small-2603", "mistralai/mistral-small", "qwen/qwen4-35b-a3b"]
   moderator:
-    provider: openrouter
-    prefer: ["openai/gpt-4.1", "anthropic/claude-sonnet-5.6", "openai/gpt-4.1-mini", "x-ai/grok-4.3"]
+    provider: gemini
+    prefer: ["gemini-2.5-flash", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]
   fresh_judge:
     provider: openrouter
     prefer: ["x-ai/grok-4.3", "openai/gpt-4.1-mini", "meta-llama/llama-3.3-70b-instruct"]

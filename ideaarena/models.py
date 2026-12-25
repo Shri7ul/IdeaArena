@@ -24,10 +24,18 @@ def _coerce_list(value: Any) -> Any:
 def _coerce_text(value: Any) -> Any:
     if value is None:
         return ""
-    if isinstance(value, (list, tuple)):
-        return "; ".join(str(v) for v in value if str(v).strip())
+    if isinstance(value, str):
+        return value
     if isinstance(value, dict):
-        return "; ".join(f"{k}: {v}" for k, v in value.items())
+        parts = []
+        for k, v in value.items():
+            if isinstance(v, (list, tuple)):
+                parts.append(f"{k}: " + "; ".join(_coerce_text(x) for x in v if _coerce_text(x).strip()))
+            else:
+                parts.append(f"{k}: {_coerce_text(v)}")
+        return "\n".join(parts)
+    if isinstance(value, (list, tuple)):
+        return "; ".join(_coerce_text(v) for v in value if _coerce_text(v).strip())
     return value
 
 

@@ -80,6 +80,13 @@ def test_key_pool_snapshot_hides_values_and_expires_cooldown():
     assert "secret-key-value" not in repr(key)
 
 
+def test_idea_coerces_dict_architecture_without_python_list_repr():
+    idea = Idea(architecture={"overview": "client-server", "components": ["React", "FastAPI"]})
+    assert "overview: client-server" in idea.architecture
+    assert "React; FastAPI" in idea.architecture
+    assert "['React'" not in idea.architecture
+
+
 def test_overall_score_weighted_and_unweighted():
     scores = [
         CriterionScore(criterion="Impact", score=80, weight=2),

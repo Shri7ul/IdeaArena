@@ -55,6 +55,12 @@ class FakeAuth(Exception):
     status_code = 401
 
 
+class FakeCredits(Exception):
+    def __init__(self, message="This request requires more credits, or fewer max_tokens. You can only afford 818."):
+        super().__init__(message)
+        self.status_code = 402
+
+
 def _router(keys, handler, cfg=None, clock=None, models=None, resolved=None):
     cfg = cfg or make_router_config()
     clock = clock or FakeClock()
@@ -222,6 +228,49 @@ def test_model_unavailable_moves_on_without_retrying_same_model():
     res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
     assert res.model == "m2"
     assert len(comp.calls) == 2
+
+
+def test_credits_error_on_one_key_falls_back_to_next_key_of_same_model():
+    def handler(kw, n):
+        if kw["api_key"] == "k1":
+            return FakeCredits()
+        return ok_response("ok from second key")
+
+    router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    assert (res.provider, res.model, res.key_index) == ("groq", "m1", 1)
+    assert len(comp.calls) == 2
+    assert router.disabled_candidates == set()
+
+
+def test_model_unavailable_on_one_key_tries_next_key_before_disabling():
+    def handler(kw, n):
+        if kw["api_key"] == "k1":
+            return FakeNotFound("This model is no longer available to new users")
+        return ok_response("ok from second key")
+
+    router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    assert (res.provider, res.model, res.key_index) == ("groq", "m1", 1)
+    assert router.disabled_candidates == set()
+
+
+def test_insufficient_credits_falls_back_without_retry_and_disables_model():
+    cfg = make_router_config(max_json_retries=2)
+
+    def handler(kw, n):
+        if kw["api_base"].startswith("https://groq.test"):
+            return FakeCredits()
+        return ok_response("fallback ok")
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler, cfg=cfg)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    assert res.model == "m2"
+    assert len(comp.calls) == 2  # one failed primary + one fallback, no retry on 402
+
+    router.call_text("builder_user_value", [{"role": "user", "content": "again"}])
+    assert len(comp.calls) == 3  # disabled model is skipped on later calls
+    assert comp.calls[-1]["api_base"].startswith("https://openrouter.test")
 
 
 def test_call_budget_cap_raises_budget_exceeded():
