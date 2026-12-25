@@ -1,0 +1,452 @@
+"""Router tests: JSON parsing, cooldown/retry-after, fallback, caps, model discovery."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from pydantic import BaseModel
+
+from conftest import (
+    FakeClock,
+    FakeCompletion,
+    FakeResponse,
+    make_router_config,
+    ok_json,
+    ok_response,
+)
+from ideaarena.config import Config, Limits, ProviderConfig, Redactor, RoleConfig
+from ideaarena.keys import KeyPool
+from ideaarena.router import (
+    AllCandidatesFailed,
+    BudgetExceeded,
+    JsonParseError,
+    ModelChoice,
+    Router,
+    extract_json,
+    fetch_all_models,
+    is_chat_model,
+    parse_retry_after,
+    resolve_role_models,
+)
+
+
+class Simple(BaseModel):
+    x: int
+
+
+class FakeRateLimit(Exception):
+    def __init__(self, retry_after=None, message="rate limit exceeded"):
+        super().__init__(message)
+        self.status_code = 429
+        if retry_after is not None:
+            self.headers = {"retry-after": str(retry_after)}
+
+
+class FakeTimeout(Exception):
+    pass
+
+
+class FakeNotFound(Exception):
+    status_code = 404
+
+
+class FakeAuth(Exception):
+    status_code = 401
+
+
+def _router(keys, handler, cfg=None, clock=None, models=None, resolved=None):
+    cfg = cfg or make_router_config()
+    clock = clock or FakeClock()
+    pool = KeyPool(keys, clock=clock)
+    models = models or {"groq": ["m1", "m1b"], "openrouter": ["m2"]}
+    resolved = resolved or {
+        "builder_user_value": ModelChoice("groq", "m1"),
+        "critic_judge": ModelChoice("openrouter", "m2"),
+    }
+    comp = FakeCompletion(handler)
+    router = Router(cfg, pool, models, resolved, completion_fn=comp)
+    return router, comp, pool, clock
+
+
+# ---------------------------------------------------------------------------
+# JSON parsing
+# ---------------------------------------------------------------------------
+
+def test_extract_json_handles_fences_prose_and_nesting():
+    assert extract_json('```json\n{"a": 1}\n```') == {"a": 1}
+    assert extract_json('Sure, here it is: {"a": {"b": [1, 2, 3]}} done!') == {"a": {"b": [1, 2, 3]}}
+    assert extract_json('Result:\n[{"x": 1}, {"x": 2}]') == [{"x": 1}, {"x": 2}]
+    assert extract_json('prefix {"text": "braces } inside"} suffix') == {"text": "braces } inside"}
+
+
+def test_extract_json_rejects_garbage():
+    with pytest.raises(JsonParseError):
+        extract_json("")
+    with pytest.raises(JsonParseError):
+        extract_json("no json here at all")
+
+
+def test_parse_retry_after_sources():
+    class H:
+        def __init__(self, headers):
+            self.headers = headers
+
+    assert parse_retry_after(H({"Retry-After": "12"})) == 12.0
+    assert parse_retry_after(H({"retry-after-ms": "1500"})) == 1.5
+    assert parse_retry_after(Exception("Rate limited, please retry after 20 seconds")) == 20.0
+    assert parse_retry_after(Exception("Please try again in 7.5s.")) == 7.5
+    assert parse_retry_after(Exception("Please retry in 23.4s")) == 23.4
+    assert parse_retry_after(Exception("unknown failure"), default=17.0) == 17.0
+    assert parse_retry_after(H({"Retry-After": "9999"}), max_seconds=300) == 300.0
+
+
+# ---------------------------------------------------------------------------
+# 429 cooldown + key rotation
+# ---------------------------------------------------------------------------
+
+def test_429_honors_retry_after_and_rotates_then_restores_key():
+    clock = FakeClock(1000.0)
+
+    def handler(kw, n):
+        if kw["api_key"] == "k1" and clock.t < 1012.0:
+            return FakeRateLimit(retry_after=12)
+        return ok_response("hello")
+
+    router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler, clock=clock)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+
+    assert (res.provider, res.model, res.key_index) == ("groq", "m1", 1)
+    assert [c["api_key"] for c in comp.calls] == ["k1", "k2"]
+    snap = pool.snapshot()
+    assert snap["groq"][0]["available"] is False
+    assert snap["groq"][0]["cooldown_remaining"] == 12.0
+    assert snap["groq"][1]["available"] is True
+
+    # Still cooling: next call must keep using key #1, never key #0.
+    router.call_text("builder_user_value", [{"role": "user", "content": "again"}])
+    assert comp.calls[-1]["api_key"] == "k2"
+
+    # After retry-after elapses, key #0 is usable again.
+    clock.advance(13)
+    router.call_text("builder_user_value", [{"role": "user", "content": "later"}])
+    assert comp.calls[-1]["api_key"] == "k1"
+    assert pool.snapshot()["groq"][0]["available"] is True
+
+
+def test_429_parses_retry_after_from_message():
+    clock = FakeClock(500.0)
+
+    def handler(kw, n):
+        if kw["api_key"] == "k1":
+            return FakeRateLimit(retry_after=None, message="Rate limit reached. Please try again in 7.5s.")
+        return ok_response("ok")
+
+    router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler, clock=clock)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    assert res.key_index == 1
+    assert pool.snapshot()["groq"][0]["cooldown_remaining"] == 7.5
+
+
+def test_429_on_all_keys_falls_back_to_next_provider():
+    clock = FakeClock(1000.0)
+
+    def handler(kw, n):
+        if kw["api_base"].startswith("https://groq.test"):
+            return FakeRateLimit(retry_after=20)
+        return ok_response("from fallback")
+
+    router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler, clock=clock)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+
+    assert (res.provider, res.model) == ("openrouter", "m2")
+    assert [c["api_key"] for c in comp.calls] == ["k1", "k2", "k3"]
+    snap = pool.snapshot()
+    assert snap["groq"][0]["available"] is False and snap["groq"][1]["available"] is False
+    assert snap["groq"][0]["cooldown_remaining"] == 20.0
+
+
+def test_auth_error_cools_key_and_tries_next_key():
+    clock = FakeClock(1000.0)
+
+    def handler(kw, n):
+        if kw["api_key"] == "bad":
+            return FakeAuth("invalid api key")
+        return ok_response("ok")
+
+    router, comp, pool, _ = _router({"groq": ["bad", "good"], "openrouter": ["k3"]}, handler, clock=clock)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    assert res.key_index == 1
+    assert pool.snapshot()["groq"][0]["available"] is False
+
+
+# ---------------------------------------------------------------------------
+# Timeout / model unavailable / budget / caps
+# ---------------------------------------------------------------------------
+
+def test_timeout_retries_limited_then_falls_back():
+    def handler(kw, n):
+        if kw["api_base"].startswith("https://groq.test"):
+            return FakeTimeout("Read timed out")
+        return ok_response("fallback ok")
+
+    router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+
+    assert (res.provider, res.model) == ("openrouter", "m2")
+    # Two limited attempts on the primary model, then one success on the fallback.
+    assert len(comp.calls) == 3
+    assert sum(1 for c in comp.calls if c["api_base"].startswith("https://groq.test")) == 2
+
+
+def test_model_unavailable_moves_on_without_retrying_same_model():
+    def handler(kw, n):
+        if kw["api_base"].startswith("https://groq.test"):
+            return FakeNotFound("model is no longer available")
+        return ok_response("ok")
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler)
+    res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    assert res.model == "m2"
+    assert len(comp.calls) == 2
+
+
+def test_call_budget_cap_raises_budget_exceeded():
+    cfg = make_router_config(max_calls=2)
+
+    def handler(kw, n):
+        return FakeRateLimit(retry_after=5)
+
+    router, comp, pool, _ = _router(
+        {"groq": ["k1", "k2", "k3"], "openrouter": ["k4"]}, handler, cfg=cfg
+    )
+    with pytest.raises(BudgetExceeded):
+        router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    assert router.calls_used == 2
+    assert len(comp.calls) == 2
+
+
+def test_max_tokens_and_timeout_and_single_attempt_flags():
+    cfg = make_router_config(max_tokens=123, timeout=9.0)
+
+    def handler(kw, n):
+        return ok_response("ok")
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler, cfg=cfg)
+    router.call_text("builder_user_value", [{"role": "user", "content": "hi"}], max_tokens=99999)
+    call = comp.calls[0]
+    assert call["max_tokens"] == 123
+    assert call["timeout"] == 9.0
+    assert call["num_retries"] == 0
+    assert call["api_key"] == "k1"
+    assert call["api_base"] == "https://groq.test/openai/v1"
+
+    router.call_text("builder_user_value", [{"role": "user", "content": "hi"}], max_tokens=40)
+    assert comp.calls[1]["max_tokens"] == 40
+
+
+# ---------------------------------------------------------------------------
+# JSON repair / schema validation / fallback
+# ---------------------------------------------------------------------------
+
+def test_json_repair_retry_then_success():
+    def handler(kw, n):
+        if n == 1:
+            return ok_response("sorry, not json at all")
+        return ok_json({"x": 5})
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler)
+    parsed, res = router.call_json("builder_user_value", [{"role": "user", "content": "hi"}], Simple)
+
+    assert parsed.x == 5
+    assert router.calls_used == 2
+    assert res.model == "m1"
+    repair_msg = comp.calls[1]["messages"][-1]["content"]
+    assert "not valid" in repair_msg
+    assert "sorry, not json at all" in comp.calls[1]["messages"][-2]["content"]
+
+
+def test_schema_validation_error_triggers_repair():
+    def handler(kw, n):
+        if n == 1:
+            return ok_json({"x": "not-an-int"})
+        return ok_json({"x": 9})
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler)
+    parsed, _ = router.call_json("builder_user_value", [{"role": "user", "content": "hi"}], Simple)
+    assert parsed.x == 9
+    assert router.calls_used == 2
+
+
+def test_json_repair_exhausted_falls_back_to_next_candidate():
+    cfg = make_router_config(max_json_retries=1)
+
+    def handler(kw, n):
+        if kw["api_base"].startswith("https://groq.test"):
+            return ok_response("still not json")
+        return ok_json({"x": 7})
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler, cfg=cfg)
+    parsed, res = router.call_json("builder_user_value", [{"role": "user", "content": "hi"}], Simple)
+
+    assert parsed.x == 7
+    assert (res.provider, res.model) == ("openrouter", "m2")
+    # 1 initial + 1 repair retry on primary, then 1 success on fallback.
+    assert router.calls_used == 3
+
+
+def test_all_candidates_failed_error_redacts_keys():
+    cfg = make_router_config(max_calls=30)
+
+    def handler(kw, n):
+        return RuntimeError(f"upstream exploded with {kw['api_key']}")
+
+    router, comp, pool, _ = _router(
+        {"groq": ["SUPERSECRETKEY123"], "openrouter": ["OTHERSECRET456"]}, handler, cfg=cfg
+    )
+    with pytest.raises(AllCandidatesFailed) as excinfo:
+        router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
+    text = str(excinfo.value)
+    assert "SUPERSECRETKEY123" not in text
+    assert "OTHERSECRET456" not in text
+    assert "[redacted]" in text
+    assert "SUPERSECRETKEY123" not in json.dumps(router.call_log)
+    assert "SUPERSECRETKEY123" not in json.dumps(pool.snapshot())
+
+
+def test_redactor_masks_key_shapes():
+    red = Redactor(["mysecretvalue"])
+    out = red("key=mysecretvalue other AIza" + "A" * 30 + " gsk_" + "b" * 24)
+    assert "mysecretvalue" not in out
+    assert "AIza" not in out
+    assert "gsk_" not in out
+
+
+# ---------------------------------------------------------------------------
+# Model discovery + role resolution
+# ---------------------------------------------------------------------------
+
+def _discovery_config():
+    limits = Limits(max_tokens_per_call=500, max_calls_per_run=20, request_timeout_seconds=10)
+    providers = {
+        "openrouter": ProviderConfig(
+            "openrouter", "OPENROUTER_KEYS", "https://openrouter.test/api/v1", "https://openrouter.test/api/v1/models", 10
+        ),
+        "groq": ProviderConfig("groq", "GROQ_KEYS", "https://groq.test/openai/v1", "https://groq.test/openai/v1/models", 10),
+        "gemini": ProviderConfig(
+            "gemini", "GEMINI_KEYS", "https://gemini.test/v1beta", "https://gemini.test/v1beta/models", 10
+        ),
+    }
+    roles = {
+        "a": RoleConfig("a", "groq", ["openai/gpt-oss-120b"]),
+        "b": RoleConfig("b", "groq", ["openai/gpt-oss"]),
+        "c": RoleConfig("c", "gemini", ["gemini-2.5-flash-lite"]),
+        "d": RoleConfig("d", "openrouter", ["openai/gpt-4.1-mini"]),
+        "e": RoleConfig("e", "openrouter", ["openai/gpt-4.1-mini", "anthropic/claude"]),
+        "f": RoleConfig("f", "openrouter", ["does-not-exist"]),
+    }
+    return Config(limits=limits, providers=providers, roles=roles)
+
+
+def test_fetch_live_models_filters_and_cools_on_429():
+    clock = FakeClock(1000.0)
+    pool = KeyPool({"openrouter": ["or1"], "groq": ["bad", "good"], "gemini": ["gm1"]}, clock=clock)
+    seen = []
+
+    def fake_get(url, headers=None, params=None, timeout=None):
+        seen.append((url, headers or {}, params or {}))
+        if "openrouter.test" in url:
+            return FakeResponse(
+                200,
+                {
+                    "data": [
+                        {"id": "openai/gpt-4.1-mini"},
+                        {"id": "openai/gpt-4.1-mini:batch"},
+                        {"id": "meta-llama/llama-guard-4-12b"},
+                        {"id": "anthropic/claude-x"},
+                        {"id": "mistralai/mistral-small"},
+                    ]
+                },
+            )
+        if "groq.test" in url:
+            if headers.get("Authorization") == "Bearer bad":
+                return FakeResponse(429, {}, headers={"retry-after": "9"})
+            return FakeResponse(
+                200,
+                {
+                    "data": [
+                        {"id": "whisper-large-v3"},
+                        {"id": "openai/gpt-oss-120b"},
+                        {"id": "qwen/qwen3.8-27b"},
+                        {"id": "openai/gpt-oss-20b"},
+                    ]
+                },
+            )
+        if "gemini.test" in url:
+            return FakeResponse(
+                200,
+                {
+                    "models": [
+                        {"name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+                        {"name": "models/gemini-2.5-flash-preview-tts", "supportedGenerationMethods": ["generateContent"]},
+                        {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
+                    ]
+                },
+            )
+        return FakeResponse(404, {})
+
+    cfg = _discovery_config()
+    models, warnings = fetch_all_models(cfg, pool, http_get=fake_get)
+
+    assert models["groq"] == ["whisper-large-v3", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+    assert "openai/gpt-4.1-mini:batch" in models["openrouter"]
+    assert models["gemini"] == ["gemini-2.5-flash-lite", "gemini-2.5-flash-preview-tts"]
+    assert is_chat_model("gemini", "gemini-2.5-flash-preview-tts") is False
+    # First Groq key hit 429 and was cooled for retry-after; second key succeeded.
+    assert pool.snapshot()["groq"][0]["available"] is False
+    assert pool.snapshot()["groq"][0]["cooldown_remaining"] == 9.0
+    assert any("rate limited" in w for w in warnings)
+    assert is_chat_model("openrouter", "openai/gpt-4.1-mini") is True
+    assert is_chat_model("openrouter", "openai/gpt-4.1-mini:batch") is False
+    assert is_chat_model("openrouter", "meta-llama/llama-guard-4-12b") is False
+    assert is_chat_model("groq", "whisper-large-v3") is False
+
+    resolved, rw = resolve_role_models(cfg, pool, models)
+    assert resolved["a"] == ModelChoice("groq", "openai/gpt-oss-120b")
+    assert resolved["b"] == ModelChoice("groq", "openai/gpt-oss-20b")  # distinct from role a
+    assert resolved["c"] == ModelChoice("gemini", "gemini-2.5-flash-lite")
+    assert resolved["d"] == ModelChoice("openrouter", "openai/gpt-4.1-mini")
+    assert resolved["e"] == ModelChoice("openrouter", "anthropic/claude-x")  # skips duplicate
+    assert resolved["f"].provider == "openrouter" and resolved["f"].model in {
+        "mistralai/mistral-small",
+        "anthropic/claude-x",
+        "openai/gpt-4.1-mini",
+    }
+    # Every resolved model is unique across roles where enough live models exist.
+    assert len({(m.provider, m.model) for m in resolved.values()}) == len(resolved)
+
+
+def test_fetch_skips_providers_without_keys():
+    cfg = _discovery_config()
+    pool = KeyPool({"openrouter": ["or1"]})
+    models, warnings = fetch_all_models(cfg, pool, http_get=lambda *a, **k: FakeResponse(200, {"data": []}))
+    assert "groq" not in models and "gemini" not in models
+    assert any("no API keys" in w for w in warnings)
+    resolved, rw = resolve_role_models(
+        cfg,
+        pool,
+        {
+            "openrouter": [
+                "openai/gpt-4.1-mini",
+                "anthropic/claude-x",
+                "mistralai/mistral-small",
+                "meta-llama/llama-3.3-70b-instruct",
+                "qwen/qwen4-35b-a3b",
+                "z-ai/glm-5.3",
+            ]
+        },
+    )
+    # Roles assigned to missing providers fall back to an available provider.
+    assert resolved["a"].provider == "openrouter"
+    assert resolved["c"].provider == "openrouter"
+    assert len({(m.provider, m.model) for m in resolved.values()}) == len(resolved)
