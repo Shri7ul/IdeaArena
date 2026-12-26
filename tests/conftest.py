@@ -9,27 +9,35 @@ from typing import Any
 from ideaarena.config import Config, Limits, ProviderConfig, RoleConfig
 
 GROQ_MODELS = ["whisper-large-v3", "builder-user-m", "critic-judge-m", "ideator-m"]
-OPENROUTER_MODELS = [
+OPENROUTER_PAID_MODELS = [
+    "openai/gpt-4.1-mini",
     "openai/gpt-4.1-mini:batch",
-    "meta-llama/llama-guard-4-12b",
-    "builder-feas-m",
-    "builder-innov-m",
-    "critic-loop-m",
-    "critic-exist-m",
-    "moderator-m",
-    "fresh-judge-m",
+    "x-ai/grok-4.3",
 ]
+OPENROUTER_FREE_MODELS = [
+    "builder-feas-m:free",
+    "builder-innov-m:free",
+    "critic-loop-m:free",
+    "critic-exist-m:free",
+    "moderator-m:free",
+    "fresh-judge-m:free",
+]
+OPENROUTER_MODELS = (
+    OPENROUTER_PAID_MODELS
+    + ["meta-llama/llama-guard-4-12b:free"]
+    + OPENROUTER_FREE_MODELS
+)
 
 ROLE_BY_MODEL = {
     "ideator-m": "ideator",
     "builder-user-m": "builder_user_value",
-    "builder-feas-m": "builder_feasibility",
-    "builder-innov-m": "builder_innovation",
+    "builder-feas-m:free": "builder_feasibility",
+    "builder-innov-m:free": "builder_innovation",
     "critic-judge-m": "critic_judge",
-    "critic-loop-m": "critic_loopholes",
-    "critic-exist-m": "critic_existing",
-    "moderator-m": "moderator",
-    "fresh-judge-m": "fresh_judge",
+    "critic-loop-m:free": "critic_loopholes",
+    "critic-exist-m:free": "critic_existing",
+    "moderator-m:free": "moderator",
+    "fresh-judge-m:free": "fresh_judge",
 }
 
 
@@ -111,20 +119,31 @@ def make_router_config(
     roles = {
         "ideator": RoleConfig("ideator", "groq", ["ideator-m"]),
         "builder_user_value": RoleConfig("builder_user_value", "groq", ["builder-user-m"]),
-        "builder_feasibility": RoleConfig("builder_feasibility", "openrouter", ["builder-feas-m"]),
-        "builder_innovation": RoleConfig("builder_innovation", "openrouter", ["builder-innov-m"]),
+        "builder_feasibility": RoleConfig("builder_feasibility", "openrouter", ["builder-feas-m:free"]),
+        "builder_innovation": RoleConfig("builder_innovation", "openrouter", ["builder-innov-m:free"]),
         "critic_judge": RoleConfig("critic_judge", "groq", ["critic-judge-m"]),
-        "critic_loopholes": RoleConfig("critic_loopholes", "openrouter", ["critic-loop-m"]),
-        "critic_existing": RoleConfig("critic_existing", "openrouter", ["critic-exist-m"]),
-        "moderator": RoleConfig("moderator", "openrouter", ["moderator-m"]),
-        "fresh_judge": RoleConfig("fresh_judge", "openrouter", ["fresh-judge-m"]),
+        "critic_loopholes": RoleConfig("critic_loopholes", "openrouter", ["critic-loop-m:free"]),
+        "critic_existing": RoleConfig("critic_existing", "openrouter", ["critic-exist-m:free"]),
+        "moderator": RoleConfig("moderator", "openrouter", ["moderator-m:free"]),
+        "fresh_judge": RoleConfig("fresh_judge", "openrouter", ["fresh-judge-m:free"]),
     }
     return Config(limits=limits, providers=providers, roles=roles)
 
 
+def _openrouter_entry(model_id: str) -> dict:
+    is_free = model_id.endswith(":free")
+    return {
+        "id": model_id,
+        "pricing": {
+            "prompt": "0" if is_free else "0.0000004",
+            "completion": "0" if is_free else "0.0000016",
+        },
+    }
+
+
 def fake_models_get(url: str, headers: dict | None = None, params: dict | None = None, timeout: float = 0):
     if "openrouter.test" in url:
-        return FakeResponse(200, {"data": [{"id": m} for m in OPENROUTER_MODELS]})
+        return FakeResponse(200, {"data": [_openrouter_entry(m) for m in OPENROUTER_MODELS]})
     if "groq.test" in url:
         return FakeResponse(200, {"data": [{"id": m} for m in GROQ_MODELS]})
     return FakeResponse(404, {})

@@ -139,6 +139,46 @@ def _preserve_missing(updated: Idea, previous: Idea) -> Idea:
     return updated
 
 
+def _build_score_drop_issue(
+    round_no: int,
+    score: float,
+    best_score: float,
+    best_round: int,
+    new_scores: list[Any],
+    best_scores: list[Any],
+    rationale: str,
+) -> OpenIssue:
+    """Explain why the score dropped so the next round can address it from the best idea."""
+    best_by_name = {c.criterion.strip().lower(): c for c in best_scores}
+    drops: list[tuple[float, str, float, float]] = []
+    for c in new_scores:
+        prev = best_by_name.get(c.criterion.strip().lower())
+        if prev is not None and c.score < prev.score - 1e-9:
+            drops.append((prev.score - c.score, c.criterion, prev.score, c.score))
+    drops.sort(key=lambda d: (-d[0], d[1]))
+    if drops:
+        drop_text = "; ".join(f"{name} {old:g}->{new:g}" for _, name, old, new in drops[:4])
+    else:
+        drop_text = "overall weighted score fell"
+    rationale_text = (rationale or "").strip() or "no rationale given"
+    reason = (
+        f"Round {round_no} score ({score:.2f}) dropped below best round {best_round} ({best_score:.2f}). "
+        f"Criteria drops: {drop_text}. Moderator rationale: {rationale_text[:400]}"
+    )
+    fix = (
+        f"Start from the best version (round {best_round}) and fix what caused the drop: "
+        f"{drop_text}. Keep the strengths of the best version while addressing these criteria."
+    )
+    return OpenIssue(
+        id=f"r{round_no}-score-drop",
+        severity="high",
+        reason=reason,
+        fix=fix,
+        source="score_drop",
+        round=round_no,
+    )
+
+
 def _resolve_output_dir(runs_dir: str | Path, timestamp: str | None) -> tuple[Path, str]:
     ts = timestamp or datetime.now().strftime("%Y%m%d-%H%M%S")
     base = Path(runs_dir)
@@ -181,10 +221,13 @@ def run_pipeline(
 
     # 1. Live model discovery + role resolution
     say("Fetching live model lists from providers...")
-    models_by_provider, fetch_warnings = fetch_all_models(config, pool, redactor=redactor, http_get=http_get)
-    for w in fetch_warnings:
+    catalog = fetch_all_models(config, pool, redactor=redactor, http_get=http_get)
+    models_by_provider = catalog.models
+    for w in catalog.warnings:
         warn(w)
-    resolved, resolve_warnings = resolve_role_models(config, pool, models_by_provider)
+    resolved, resolve_warnings = resolve_role_models(
+        config, pool, models_by_provider, paid_models=catalog.paid_models
+    )
     for w in resolve_warnings:
         warn(w)
 
@@ -249,9 +292,12 @@ def run_pipeline(
     # 4. Rounds
     open_issues: list[OpenIssue] = []
     round_records: list[dict[str, Any]] = []
-    prev_score: float | None = None
     stop_reason = ""
-    moderator_score = 0.0
+    best_idea: Idea = current_idea.model_copy(deep=True)
+    best_score: float | None = None
+    best_round: int | None = None
+    best_criteria_scores: list[Any] = []
+    best_open_issues: list[OpenIssue] = []
 
     for round_no in range(1, max_rounds + 1):
         say(f"Round {round_no}/{max_rounds}: builders...")
@@ -358,7 +404,7 @@ def run_pipeline(
             final_decisions.append(d)
             pairs.append((obj, d))
 
-        open_issues = [
+        round_open_issues = [
             OpenIssue(
                 id=obj["id"],
                 severity=obj["severity"],
@@ -371,37 +417,89 @@ def run_pipeline(
             if d.decision == "accept" and not d.resolved
         ]
 
-        current_idea = _preserve_missing(mod_out.updated_idea, candidate)
+        round_idea = _preserve_missing(mod_out.updated_idea, candidate)
         score = overall_score(mod_out.criteria_scores)
-        moderator_score = score
+        best_before = best_score
+        best_round_before = best_round
+        score_drop = best_before is not None and score < best_before
         gain: float | None = None
-        if prev_score is not None:
-            gain = round((score - prev_score) / max(prev_score, 1.0), 4)
+        if best_before is not None:
+            gain = round((score - best_before) / max(best_before, 1.0), 4)
+
+        if best_score is None or score > best_score:
+            best_score = score
+            best_idea = round_idea.model_copy(deep=True)
+            best_round = round_no
+            best_criteria_scores = [c.model_copy(deep=True) for c in mod_out.criteria_scores]
+            best_open_issues = list(round_open_issues)
 
         stop_this_round = False
         round_stop_reason = ""
-        if gain is not None and gain < float(limits.stop_gain_threshold):
+        restarted_from_best = False
+        drop_issue: OpenIssue | None = None
+        drop_note = ""
+        if score_drop:
+            if round_no < max_rounds:
+                drop_issue = _build_score_drop_issue(
+                    round_no,
+                    score,
+                    float(best_before),
+                    int(best_round_before),
+                    mod_out.criteria_scores,
+                    best_criteria_scores,
+                    mod_out.score_rationale,
+                )
+                current_idea = best_idea.model_copy(deep=True)
+                open_issues = [drop_issue] + [i.model_copy(deep=True) for i in best_open_issues]
+                restarted_from_best = True
+                drop_note = (
+                    f"Score dropped from best {best_before:.2f} (round {best_round_before}) to {score:.2f}; "
+                    f"not convergence. Round {round_no + 1} restarts from the best version and addresses "
+                    f"issue '{drop_issue.id}'."
+                )
+            else:
+                round_stop_reason = f"Reached max rounds ({max_rounds})."
+                stop_reason = round_stop_reason
+                stop_this_round = True
+                current_idea = best_idea.model_copy(deep=True)
+                drop_note = (
+                    f"Score dropped from best {best_before:.2f} (round {best_round_before}) to {score:.2f}; "
+                    f"final uses the best version from round {best_round}."
+                )
+        elif gain is not None and gain < float(limits.stop_gain_threshold):
             round_stop_reason = (
                 f"Score gain {gain * 100:.1f}% is below {limits.stop_gain_threshold * 100:.0f}% threshold."
             )
             stop_reason = round_stop_reason
             stop_this_round = True
+            current_idea = best_idea.model_copy(deep=True)
         elif round_no == max_rounds:
             round_stop_reason = f"Reached max rounds ({max_rounds})."
             stop_reason = round_stop_reason
+            stop_this_round = True
+            current_idea = best_idea.model_copy(deep=True)
+        else:
+            current_idea = round_idea
+            open_issues = round_open_issues
 
         round_records.append(
             {
                 "round": round_no,
                 "score": score,
                 "gain": gain,
+                "score_drop": score_drop,
+                "score_drop_note": drop_note,
+                "restarted_from_best": restarted_from_best,
+                "drop_issue": drop_issue.model_dump() if drop_issue else None,
+                "best_score_after": best_score,
+                "best_round_after": best_round,
                 "criteria_scores": [c.model_dump() for c in mod_out.criteria_scores],
                 "score_rationale": mod_out.score_rationale,
                 "builders": builder_records,
                 "critics": critic_records,
                 "decisions": [d.model_dump() for d in final_decisions],
-                "open_issues": [i.model_dump() for i in open_issues],
-                "updated_idea": current_idea.model_dump(),
+                "open_issues": [i.model_dump() for i in round_open_issues],
+                "updated_idea": round_idea.model_dump(),
                 "moderator": {"provider": mod_res.provider, "model": mod_res.model},
                 "stop_reason": round_stop_reason,
             }
@@ -409,20 +507,24 @@ def run_pipeline(
         say(
             f"Round {round_no}: score {score:.1f}/100"
             + (f" (gain {gain * 100:+.1f}%)" if gain is not None else "")
-            + f", {len(objections)} objection(s), {len(open_issues)} open issue(s)."
+            + f", {len(objections)} objection(s), {len(round_open_issues)} open issue(s)."
         )
+        if drop_note:
+            say(drop_note)
         if round_stop_reason:
             say(f"Stopping: {round_stop_reason}")
-        prev_score = score
         if stop_this_round:
             break
 
-    # 5. Fresh judge: sees ONLY the final idea and criteria
-    say("Fresh judge reviewing final idea...")
+    # 5. Fresh judge: sees ONLY the final (best-scoring) idea and criteria
+    final_idea = best_idea
+    final_idea_round = best_round or 1
+    moderator_score = float(best_score if best_score is not None else 0.0)
+    say(f"Fresh judge reviewing final idea (best version: round {final_idea_round})...")
     try:
         fresh, _ = router.call_json(
             "fresh_judge",
-            fresh_judge_messages(current_idea, inp),
+            fresh_judge_messages(final_idea, inp),
             FreshJudgeOutput,
             max_tokens=ROLE_MAX_TOKENS["fresh_judge"],
         )
@@ -452,7 +554,8 @@ def run_pipeline(
         "rounds": round_records,
         "rounds_run": len(round_records),
         "stop_reason": stop_reason,
-        "final_idea": current_idea.model_dump(),
+        "final_idea": final_idea.model_dump(),
+        "final_idea_round": final_idea_round,
         "fresh_judge": fresh.model_dump(),
         "fresh_judge_score": fresh_score,
         "moderator_score": moderator_score,

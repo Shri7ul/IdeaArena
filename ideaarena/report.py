@@ -9,7 +9,7 @@ from typing import Any
 LABELS: dict[str, dict[str, str]] = {
     "english": {
         "final_score": "Final score (fresh judge)",
-        "moderator_score": "Moderator score (last round)",
+        "moderator_score": "Moderator score (best round)",
         "fresh_judge_verdict": "Fresh judge verdict",
         "problem": "Problem",
         "solution": "Solution",
@@ -35,6 +35,7 @@ LABELS: dict[str, dict[str, str]] = {
         "time_budget": "Time budget",
         "language": "Language",
         "rounds_run": "Rounds run",
+        "final_idea_round": "Final idea (best version)",
         "stop_reason": "Stop reason",
         "calls_used": "Calls used",
         "models_used": "Models used",
@@ -70,7 +71,7 @@ LABELS: dict[str, dict[str, str]] = {
     },
     "banglish": {
         "final_score": "Shesh score (notun bicharok)",
-        "moderator_score": "Moderator er score (shesh round)",
+        "moderator_score": "Moderator er score (best round)",
         "fresh_judge_verdict": "Notun bicharoker raay",
         "problem": "Problem (Somossa)",
         "solution": "Solution (Samadhan)",
@@ -96,6 +97,7 @@ LABELS: dict[str, dict[str, str]] = {
         "time_budget": "Time budget (Somoy)",
         "language": "Bhasha",
         "rounds_run": "Koyta round",
+        "final_idea_round": "Sesh idea (best version)",
         "stop_reason": "Thamar karon",
         "calls_used": "Koyta call",
         "models_used": "Kon model kotha boleche",
@@ -249,6 +251,11 @@ def render_debate_md(payload: dict[str, Any]) -> str:
         f"({L['stop_reason']}: {payload['stop_reason']})"
     )
     lines.append(f"- **{L['calls_used']}:** {payload['calls_used']} / {payload['call_cap']}")
+    if payload.get("final_idea_round"):
+        lines.append(
+            f"- **{L['final_idea_round']}:** round {payload['final_idea_round']} "
+            f"({payload['moderator_score']:.1f}/100)"
+        )
     lines.append("")
 
     lines.append(f"## {L['models_used']}")
@@ -286,7 +293,9 @@ def render_debate_md(payload: dict[str, Any]) -> str:
             + (f" — {_criteria_inline(rec.get('criteria_scores', []))}" if rec.get("criteria_scores") else "")
         )
         if rec.get("gain") is not None:
-            lines.append(f"- Score gain vs previous round: {rec['gain'] * 100:.1f}%")
+            lines.append(f"- Score gain vs previous best: {rec['gain'] * 100:.1f}%")
+        if _clean(rec.get("score_drop_note")):
+            lines.append(f"- {_clean(rec.get('score_drop_note'))}")
         if _clean(rec.get("score_rationale")):
             lines.append(f"- Rationale: {_clean(rec.get('score_rationale'))}")
         lines.append("")
@@ -387,6 +396,7 @@ def build_scores(payload: dict[str, Any]) -> dict[str, Any]:
             "inputs": inp,
             "rounds_run": payload["rounds_run"],
             "max_rounds": cfg["max_rounds"],
+            "final_idea_round": payload.get("final_idea_round"),
             "stop_reason": payload["stop_reason"],
             "stop_gain_threshold": cfg["stop_gain_threshold"],
             "calls_used": payload["calls_used"],
@@ -405,6 +415,7 @@ def build_scores(payload: dict[str, Any]) -> dict[str, Any]:
         },
         "fresh_judge": payload["fresh_judge"],
         "final_idea": payload["final_idea"],
+        "final_idea_round": payload.get("final_idea_round"),
         "call_log": payload.get("call_log", []),
         "key_pool": payload.get("key_pool", {}),
     }

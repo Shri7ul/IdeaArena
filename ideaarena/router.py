@@ -39,6 +39,10 @@ class AllCandidatesFailed(RouterError):
     """Raised when every key/model/provider candidate failed for a role."""
 
 
+class PaidModelError(RouterError):
+    """Raised when an OpenRouter role resolves to a non-free (paid) model."""
+
+
 class CandidateFailed(Exception):
     """Internal: one model candidate is exhausted."""
 
@@ -100,6 +104,10 @@ def classify_error(exc: Exception) -> str:
     status = _status_code(exc)
     name = type(exc).__name__.lower()
     text = str(exc).lower()
+    if status == 429 and ("free-models-per-day" in text or "free model daily" in text):
+        return "daily_quota"
+    if status == 429 and ("rate-limited upstream" in text or "temporarily rate-limited" in text):
+        return "model_rate_limit"
     if status == 429 or "ratelimit" in name or "rate_limit" in name or "rate limit" in text or "too many requests" in text:
         return "rate_limit"
     if status == 402 or "requires more credits" in text or "can only afford" in text or "insufficient credits" in text:
@@ -298,7 +306,6 @@ _EXCLUDE_TOKENS = (
     "computer-use",
     "safeguard",
     "image",
-    "omni",
     "antigravity",
 )
 
@@ -306,6 +313,8 @@ _EXCLUDE_TOKENS = (
 def is_chat_model(provider: str, model: str) -> bool:
     m = model.lower()
     if any(tok in m for tok in _EXCLUDE_TOKENS):
+        return False
+    if provider == "gemini" and "omni" in m:
         return False
     if provider == "openrouter" and (":batch" in m or ":tee" in m):
         return False
@@ -330,14 +339,56 @@ def _parse_model_ids(provider: str, data: Any) -> list[str]:
     return [str(m["id"]) for m in (data.get("data") or []) if isinstance(m, dict) and m.get("id")]
 
 
+def _zero_price(value: Any) -> bool:
+    try:
+        return float(value) == 0.0
+    except (TypeError, ValueError):
+        return False
+
+
+def is_openrouter_free_model(entry: dict[str, Any]) -> bool:
+    """Only ':free' OpenRouter models with zero prompt and completion price are allowed."""
+    model_id = str(entry.get("id", ""))
+    if not model_id.endswith(":free"):
+        return False
+    pricing = entry.get("pricing")
+    if not isinstance(pricing, dict):
+        return False
+    return _zero_price(pricing.get("prompt")) and _zero_price(pricing.get("completion"))
+
+
+def _parse_openrouter_catalog(data: Any) -> tuple[list[str], set[str]]:
+    """Split OpenRouter models into allowed zero-priced ':free' ids and paid/blocked ids."""
+    free: list[str] = []
+    paid: set[str] = set()
+    if not isinstance(data, dict):
+        return free, paid
+    for m in data.get("data") or []:
+        if not isinstance(m, dict) or not m.get("id"):
+            continue
+        model_id = str(m["id"])
+        if is_openrouter_free_model(m):
+            free.append(model_id)
+        else:
+            paid.add(model_id)
+    return free, paid
+
+
+@dataclass
+class ModelCatalog:
+    models: dict[str, list[str]]
+    paid_models: dict[str, set[str]]
+    warnings: list[str]
+
+
 def fetch_provider_models(
     pcfg: ProviderConfig,
     pool: KeyPool,
     redactor: Redactor | None = None,
     http_get: Callable[..., Any] | None = None,
     timeout: float = 20.0,
-) -> tuple[list[str], list[str]]:
-    """Fetch a provider's live model list. Returns (model_ids, warnings)."""
+) -> tuple[list[str], set[str], list[str]]:
+    """Fetch a provider's live model list. Returns (allowed_ids, paid_ids, warnings)."""
     redactor = redactor or Redactor()
     http_get = http_get or httpx.get
     warnings: list[str] = []
@@ -350,13 +401,16 @@ def fetch_provider_models(
                 timeout=timeout,
             )
         except Exception as exc:
-            return [], [f"openrouter: model list request failed ({redactor(f'{type(exc).__name__}: {exc}')[:160]})"]
+            return [], set(), [f"openrouter: model list request failed ({redactor(f'{type(exc).__name__}: {exc}')[:160]})"]
         if getattr(r, "status_code", 0) != 200:
-            return [], [f"openrouter: model list HTTP {getattr(r, 'status_code', '?')}"]
+            return [], set(), [f"openrouter: model list HTTP {getattr(r, 'status_code', '?')}"]
         try:
-            return _parse_model_ids("openrouter", r.json()), warnings
+            free_ids, paid_ids = _parse_openrouter_catalog(r.json())
         except Exception:
-            return [], ["openrouter: model list was not valid JSON"]
+            return [], set(), ["openrouter: model list was not valid JSON"]
+        if not free_ids:
+            warnings.append("openrouter: no zero-priced ':free' models available; paid models are blocked")
+        return free_ids, paid_ids, warnings
 
     tried: set[int] = set()
     last_err = ""
@@ -400,11 +454,11 @@ def fetch_provider_models(
             continue
         ids = _parse_model_ids(pcfg.name, data)
         if ids:
-            return ids, warnings
+            return ids, set(), warnings
         last_err = "empty model list"
     if last_err:
         warnings.append(f"{pcfg.name}: model list unavailable ({last_err})")
-    return [], warnings
+    return [], set(), warnings
 
 
 class _HeaderHolder:
@@ -419,19 +473,21 @@ def fetch_all_models(
     pool: KeyPool,
     redactor: Redactor | None = None,
     http_get: Callable[..., Any] | None = None,
-) -> tuple[dict[str, list[str]], list[str]]:
+) -> ModelCatalog:
     models: dict[str, list[str]] = {}
+    paid_models: dict[str, set[str]] = {}
     warnings: list[str] = []
     for name, pcfg in config.providers.items():
         if not pool.has_keys(name):
             warnings.append(f"{name}: no API keys configured; provider skipped")
             continue
-        ids, warns = fetch_provider_models(pcfg, pool, redactor=redactor, http_get=http_get)
+        ids, paid, warns = fetch_provider_models(pcfg, pool, redactor=redactor, http_get=http_get)
         models[name] = ids
+        paid_models[name] = paid
         warnings.extend(warns)
         if not ids:
             warnings.append(f"{name}: live model list unavailable/empty; provider skipped")
-    return models, warnings
+    return ModelCatalog(models=models, paid_models=paid_models, warnings=warnings)
 
 
 # ---------------------------------------------------------------------------
@@ -448,7 +504,11 @@ def match_model(pattern: str, model: str) -> bool:
 
 
 def _ranked_chat_models(provider: str, ids: list[str]) -> list[str]:
-    chat = [m for m in ids if is_chat_model(provider, m)]
+    chat = [
+        m
+        for m in ids
+        if is_chat_model(provider, m) and (provider != "openrouter" or m.endswith(":free"))
+    ]
 
     def sort_key(m: str) -> tuple:
         free = ":free" in m
@@ -458,16 +518,41 @@ def _ranked_chat_models(provider: str, ids: list[str]) -> list[str]:
             return (free, tier, ids.index(m))
         return (free, 0, ids.index(m))
 
-    # Prefer non-free models (less rate limiting), keeping live list order otherwise.
+    # Prefer non-free models (less rate limiting) on providers where both exist.
+    # OpenRouter is already filtered to ':free' only.
     return sorted(chat, key=sort_key)
+
+
+def _validate_openrouter_paid_picks(config: Config, paid_models: dict[str, set[str]] | None) -> None:
+    """Fail loudly if config preferences match a paid OpenRouter model."""
+    paid = (paid_models or {}).get("openrouter") or set()
+    if not paid:
+        return
+    for role_name, role in config.roles.items():
+        if role.provider != "openrouter":
+            continue
+        for pattern in role.prefer:
+            if pattern in paid:
+                raise PaidModelError(
+                    f"Config error: role '{role_name}' picks paid OpenRouter model '{pattern}'. "
+                    "OpenRouter is restricted to zero-priced ':free' models."
+                )
+            matches = sorted(m for m in paid if match_model(pattern, m))
+            if matches:
+                raise PaidModelError(
+                    f"Config error: role '{role_name}' prefer pattern '{pattern}' matches paid OpenRouter "
+                    f"model(s): {', '.join(matches[:3])}. OpenRouter is restricted to zero-priced ':free' models."
+                )
 
 
 def resolve_role_models(
     config: Config,
     pool: KeyPool,
     models_by_provider: dict[str, list[str]],
+    paid_models: dict[str, set[str]] | None = None,
 ) -> tuple[dict[str, ModelChoice], list[str]]:
     """Resolve every configured role to a live, available model; avoid duplicates."""
+    _validate_openrouter_paid_picks(config, paid_models)
     available = [p for p in config.providers if pool.has_keys(p) and models_by_provider.get(p)]
     resolved: dict[str, ModelChoice] = {}
     warnings: list[str] = []
@@ -573,6 +658,12 @@ class Router:
         self.limits = config.limits
         self.pool = pool
         self.models_by_provider = models_by_provider
+        for role_name, choice in resolved.items():
+            if choice.provider == "openrouter" and not choice.model.endswith(":free"):
+                raise PaidModelError(
+                    f"Config error: role '{role_name}' resolved to paid OpenRouter model '{choice.model}'. "
+                    "OpenRouter is restricted to zero-priced ':free' models."
+                )
         self.resolved = resolved
         self._completion_fn = completion_fn
         self.redactor = redactor or Redactor(pool.all_values())
@@ -620,6 +711,11 @@ class Router:
         }
         if cand.provider in ("openrouter", "groq") and pcfg.base_url:
             kwargs["api_base"] = pcfg.base_url
+        if cand.provider == "openrouter":
+            # Free reasoning models otherwise burn the whole token budget on hidden reasoning
+            # and return empty/truncated content. Models that require reasoning reject this
+            # with 400 and are skipped by the fallback chain.
+            kwargs["extra_body"] = {"reasoning": {"enabled": False}}
         return kwargs
 
     def _attempt_candidate(
@@ -675,6 +771,21 @@ class Router:
                         "error_kind": kind,
                     }
                 )
+                if kind == "daily_quota":
+                    # Free-model daily request limit is account-wide and resets slowly.
+                    cooldown = float(self.limits.max_retry_after_seconds)
+                    self.pool.mark_cooldown(key, cooldown)
+                    non_terminal_failures += 1
+                    errors.append(
+                        f"{cand.provider}/{cand.model}: free daily quota exhausted "
+                        f"(key #{key.index} cooled {cooldown:.0f}s)"
+                    )
+                    continue
+                if kind == "model_rate_limit":
+                    # Upstream model limit (common on OpenRouter ':free'); the key itself is fine.
+                    self.disabled_candidates.add(cand)
+                    errors.append(f"{cand.provider}/{cand.model}: model rate-limited upstream ({safe})")
+                    break
                 if kind == "rate_limit":
                     seconds = parse_retry_after(
                         exc,

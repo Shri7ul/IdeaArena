@@ -121,6 +121,83 @@ def test_max_rounds_one_runs_single_round(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Score drop: not convergence; restart next round from best version
+# ---------------------------------------------------------------------------
+
+def test_score_drop_on_round2_runs_round3_from_best_version(tmp_path):
+    arena = FakeArena(scores=[80.0, 70.0, 90.0])
+    result, _ = _run(tmp_path, arena)
+
+    assert result.rounds_run == 3
+    assert "Reached max rounds (3)" in result.stop_reason
+    scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
+    r1, r2, r3 = scores["rounds"]
+
+    assert r2["score"] == 70.0
+    assert r2["gain"] == pytest.approx(-0.125)  # drop vs best (round 1), not convergence
+    assert r2["score_drop"] is True and r2["restarted_from_best"] is True
+    assert r2["stop_reason"] == ""
+    assert r2["drop_issue"]["id"] == "r2-score-drop"
+    assert "Criteria drops:" in r2["drop_issue"]["reason"]
+    assert "Moderator rationale: MOD_RATIONALE_R2" in r2["drop_issue"]["reason"]
+
+    # Round 3 builders restart from round 1's best idea and see the drop issue.
+    round3_builder = _joined(_calls(arena, "builder_user_value")[2])
+    assert "Problem R1" in round3_builder
+    assert "Problem R2" not in round3_builder
+    assert "r2-score-drop" in round3_builder
+    assert "Round 2 score (70.00) dropped below best round 1 (80.00)" in round3_builder
+    round3_critic = _joined(_calls(arena, "critic_judge")[2])
+    assert "r2-score-drop" in round3_critic
+
+    # Round 3 improves over the best and becomes the new best version.
+    assert r3["score"] == 90.0
+    assert r3["gain"] == pytest.approx(0.125)
+    assert r3["score_drop"] is False
+    assert r3["best_round_after"] == 3
+    assert scores["final_idea"]["title"] == "Final Title R3"
+    assert scores["final_idea_round"] == 3
+    assert scores["final_score"]["moderator"] == 90.0
+    assert result.moderator_score == 90.0
+    assert "Final Title R3" in _joined(_calls(arena, "fresh_judge")[0])
+
+
+def test_final_idea_and_fresh_judge_use_best_version_not_worse_last_round(tmp_path):
+    arena = FakeArena(scores=[80.0, 70.0, 75.0])
+    result, _ = _run(tmp_path, arena)
+
+    assert result.rounds_run == 3
+    scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
+    r1, r2, r3 = scores["rounds"]
+    assert r1["score"] == 80.0
+    assert r2["score_drop"] is True and r2["restarted_from_best"] is True
+    assert r3["score"] == 75.0 and r3["score_drop"] is True
+    assert r3["updated_idea"]["title"] == "Final Title R3"  # last idea was worse
+    assert "final uses the best version from round 1" in r3["score_drop_note"]
+
+    # Final artifacts and fresh judge use round 1's best idea, not round 3's.
+    assert scores["final_idea"]["title"] == "Final Title R1"
+    assert scores["final_idea"]["problem"] == "Problem R1"
+    assert scores["final_idea_round"] == 1
+    assert scores["meta"]["final_idea_round"] == 1
+    assert scores["final_score"]["moderator"] == 80.0
+    assert result.moderator_score == 80.0
+
+    final = result.final_path.read_text(encoding="utf-8")
+    assert final.startswith("# Final Title R1")
+    assert "Problem R1" in final
+    assert "Final Title R3" not in final and "Problem R3" not in final
+
+    fresh_content = _joined(_calls(arena, "fresh_judge")[0])
+    assert "Final Title R1" in fresh_content and "Problem R1" in fresh_content
+    assert "Final Title R3" not in fresh_content and "Problem R3" not in fresh_content
+
+    debate = result.debate_path.read_text(encoding="utf-8")
+    assert "r2-score-drop" in debate
+    assert "Final idea (best version)" in debate
+
+
+# ---------------------------------------------------------------------------
 # Context handoff: only current idea + open issues, no full history
 # ---------------------------------------------------------------------------
 

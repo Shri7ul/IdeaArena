@@ -22,6 +22,7 @@ from ideaarena.router import (
     BudgetExceeded,
     JsonParseError,
     ModelChoice,
+    PaidModelError,
     Router,
     extract_json,
     fetch_all_models,
@@ -65,10 +66,10 @@ def _router(keys, handler, cfg=None, clock=None, models=None, resolved=None):
     cfg = cfg or make_router_config()
     clock = clock or FakeClock()
     pool = KeyPool(keys, clock=clock)
-    models = models or {"groq": ["m1", "m1b"], "openrouter": ["m2"]}
+    models = models or {"groq": ["m1", "m1b"], "openrouter": ["m2:free"]}
     resolved = resolved or {
         "builder_user_value": ModelChoice("groq", "m1"),
-        "critic_judge": ModelChoice("openrouter", "m2"),
+        "critic_judge": ModelChoice("openrouter", "m2:free"),
     }
     comp = FakeCompletion(handler)
     router = Router(cfg, pool, models, resolved, completion_fn=comp)
@@ -178,7 +179,7 @@ def test_429_on_all_keys_falls_back_to_next_provider():
     router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler, clock=clock)
     res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
 
-    assert (res.provider, res.model) == ("openrouter", "m2")
+    assert (res.provider, res.model) == ("openrouter", "m2:free")
     assert [c["api_key"] for c in comp.calls] == ["k1", "k2", "k3"]
     snap = pool.snapshot()
     assert snap["groq"][0]["available"] is False and snap["groq"][1]["available"] is False
@@ -212,7 +213,7 @@ def test_timeout_retries_limited_then_falls_back():
     router, comp, pool, _ = _router({"groq": ["k1", "k2"], "openrouter": ["k3"]}, handler)
     res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
 
-    assert (res.provider, res.model) == ("openrouter", "m2")
+    assert (res.provider, res.model) == ("openrouter", "m2:free")
     # Two limited attempts on the primary model, then one success on the fallback.
     assert len(comp.calls) == 3
     assert sum(1 for c in comp.calls if c["api_base"].startswith("https://groq.test")) == 2
@@ -226,7 +227,7 @@ def test_model_unavailable_moves_on_without_retrying_same_model():
 
     router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler)
     res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
-    assert res.model == "m2"
+    assert res.model == "m2:free"
     assert len(comp.calls) == 2
 
 
@@ -265,7 +266,7 @@ def test_insufficient_credits_falls_back_without_retry_and_disables_model():
 
     router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["k3"]}, handler, cfg=cfg)
     res = router.call_text("builder_user_value", [{"role": "user", "content": "hi"}])
-    assert res.model == "m2"
+    assert res.model == "m2:free"
     assert len(comp.calls) == 2  # one failed primary + one fallback, no retry on 402
 
     router.call_text("builder_user_value", [{"role": "user", "content": "again"}])
@@ -352,7 +353,7 @@ def test_json_repair_exhausted_falls_back_to_next_candidate():
     parsed, res = router.call_json("builder_user_value", [{"role": "user", "content": "hi"}], Simple)
 
     assert parsed.x == 7
-    assert (res.provider, res.model) == ("openrouter", "m2")
+    assert (res.provider, res.model) == ("openrouter", "m2:free")
     # 1 initial + 1 repair retry on primary, then 1 success on fallback.
     assert router.calls_used == 3
 
@@ -403,8 +404,8 @@ def _discovery_config():
         "a": RoleConfig("a", "groq", ["openai/gpt-oss-120b"]),
         "b": RoleConfig("b", "groq", ["openai/gpt-oss"]),
         "c": RoleConfig("c", "gemini", ["gemini-2.5-flash-lite"]),
-        "d": RoleConfig("d", "openrouter", ["openai/gpt-4.1-mini"]),
-        "e": RoleConfig("e", "openrouter", ["openai/gpt-4.1-mini", "anthropic/claude"]),
+        "d": RoleConfig("d", "openrouter", ["openai/gpt-4.1-mini:free"]),
+        "e": RoleConfig("e", "openrouter", ["openai/gpt-4.1-mini:free", "anthropic/claude-x:free"]),
         "f": RoleConfig("f", "openrouter", ["does-not-exist"]),
     }
     return Config(limits=limits, providers=providers, roles=roles)
@@ -422,11 +423,13 @@ def test_fetch_live_models_filters_and_cools_on_429():
                 200,
                 {
                     "data": [
-                        {"id": "openai/gpt-4.1-mini"},
-                        {"id": "openai/gpt-4.1-mini:batch"},
-                        {"id": "meta-llama/llama-guard-4-12b"},
-                        {"id": "anthropic/claude-x"},
-                        {"id": "mistralai/mistral-small"},
+                        {"id": "openai/gpt-4.1-mini", "pricing": {"prompt": "0.0000004", "completion": "0.0000016"}},
+                        {"id": "openai/gpt-4.1-mini:batch", "pricing": {"prompt": "0.0000004", "completion": "0.0000016"}},
+                        {"id": "openai/gpt-4.1-mini:free", "pricing": {"prompt": "0", "completion": "0"}},
+                        {"id": "meta-llama/llama-guard-4-12b:free", "pricing": {"prompt": "0", "completion": "0"}},
+                        {"id": "anthropic/claude-x:free", "pricing": {"prompt": "0", "completion": "0"}},
+                        {"id": "mistralai/mistral-small:free", "pricing": {"prompt": "0", "completion": "0"}},
+                        {"id": "bad/priced-free:free", "pricing": {"prompt": "0", "completion": "0.000001"}},
                     ]
                 },
             )
@@ -458,10 +461,21 @@ def test_fetch_live_models_filters_and_cools_on_429():
         return FakeResponse(404, {})
 
     cfg = _discovery_config()
-    models, warnings = fetch_all_models(cfg, pool, http_get=fake_get)
+    catalog = fetch_all_models(cfg, pool, http_get=fake_get)
+    models, warnings = catalog.models, catalog.warnings
 
     assert models["groq"] == ["whisper-large-v3", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
-    assert "openai/gpt-4.1-mini:batch" in models["openrouter"]
+    # OpenRouter: only zero-priced ':free' models are allowed; paid/blocked ids are excluded.
+    assert models["openrouter"] == [
+        "openai/gpt-4.1-mini:free",
+        "meta-llama/llama-guard-4-12b:free",
+        "anthropic/claude-x:free",
+        "mistralai/mistral-small:free",
+    ]
+    assert "openai/gpt-4.1-mini" in catalog.paid_models["openrouter"]
+    assert "openai/gpt-4.1-mini:batch" in catalog.paid_models["openrouter"]
+    assert "bad/priced-free:free" in catalog.paid_models["openrouter"]
+    assert "openai/gpt-4.1-mini:free" not in catalog.paid_models["openrouter"]
     assert models["gemini"] == ["gemini-2.5-flash-lite", "gemini-2.5-flash-preview-tts"]
     assert is_chat_model("gemini", "gemini-2.5-flash-preview-tts") is False
     # First Groq key hit 429 and was cooled for retry-after; second key succeeded.
@@ -470,28 +484,33 @@ def test_fetch_live_models_filters_and_cools_on_429():
     assert any("rate limited" in w for w in warnings)
     assert is_chat_model("openrouter", "openai/gpt-4.1-mini") is True
     assert is_chat_model("openrouter", "openai/gpt-4.1-mini:batch") is False
-    assert is_chat_model("openrouter", "meta-llama/llama-guard-4-12b") is False
+    assert is_chat_model("openrouter", "meta-llama/llama-guard-4-12b:free") is False
+    assert is_chat_model("openrouter", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free") is True
+    assert is_chat_model("gemini", "gemini-omni-flash-preview") is False
     assert is_chat_model("groq", "whisper-large-v3") is False
 
-    resolved, rw = resolve_role_models(cfg, pool, models)
+    resolved, rw = resolve_role_models(cfg, pool, models, paid_models=catalog.paid_models)
     assert resolved["a"] == ModelChoice("groq", "openai/gpt-oss-120b")
     assert resolved["b"] == ModelChoice("groq", "openai/gpt-oss-20b")  # distinct from role a
     assert resolved["c"] == ModelChoice("gemini", "gemini-2.5-flash-lite")
-    assert resolved["d"] == ModelChoice("openrouter", "openai/gpt-4.1-mini")
-    assert resolved["e"] == ModelChoice("openrouter", "anthropic/claude-x")  # skips duplicate
+    assert resolved["d"] == ModelChoice("openrouter", "openai/gpt-4.1-mini:free")
+    assert resolved["e"] == ModelChoice("openrouter", "anthropic/claude-x:free")  # skips duplicate
     assert resolved["f"].provider == "openrouter" and resolved["f"].model in {
-        "mistralai/mistral-small",
-        "anthropic/claude-x",
-        "openai/gpt-4.1-mini",
+        "mistralai/mistral-small:free",
+        "anthropic/claude-x:free",
+        "openai/gpt-4.1-mini:free",
     }
     # Every resolved model is unique across roles where enough live models exist.
     assert len({(m.provider, m.model) for m in resolved.values()}) == len(resolved)
+    # No resolved OpenRouter model is ever paid.
+    assert all(m.model.endswith(":free") for m in resolved.values() if m.provider == "openrouter")
 
 
 def test_fetch_skips_providers_without_keys():
     cfg = _discovery_config()
     pool = KeyPool({"openrouter": ["or1"]})
-    models, warnings = fetch_all_models(cfg, pool, http_get=lambda *a, **k: FakeResponse(200, {"data": []}))
+    catalog = fetch_all_models(cfg, pool, http_get=lambda *a, **k: FakeResponse(200, {"data": []}))
+    models, warnings = catalog.models, catalog.warnings
     assert "groq" not in models and "gemini" not in models
     assert any("no API keys" in w for w in warnings)
     resolved, rw = resolve_role_models(
@@ -499,12 +518,12 @@ def test_fetch_skips_providers_without_keys():
         pool,
         {
             "openrouter": [
-                "openai/gpt-4.1-mini",
-                "anthropic/claude-x",
-                "mistralai/mistral-small",
-                "meta-llama/llama-3.3-70b-instruct",
-                "qwen/qwen4-35b-a3b",
-                "z-ai/glm-5.3",
+                "openai/gpt-4.1-mini:free",
+                "anthropic/claude-x:free",
+                "mistralai/mistral-small:free",
+                "meta-llama/llama-3.3-70b-instruct:free",
+                "qwen/qwen4-35b-a3b:free",
+                "z-ai/glm-5.3:free",
             ]
         },
     )
@@ -512,3 +531,91 @@ def test_fetch_skips_providers_without_keys():
     assert resolved["a"].provider == "openrouter"
     assert resolved["c"].provider == "openrouter"
     assert len({(m.provider, m.model) for m in resolved.values()}) == len(resolved)
+    assert all(m.model.endswith(":free") for m in resolved.values())
+
+
+def test_openrouter_paid_config_pick_fails_loudly():
+    cfg = _discovery_config()
+    cfg.roles["d"] = RoleConfig("d", "openrouter", ["openai/gpt-4.1-mini"])
+    pool = KeyPool({"openrouter": ["or1"]})
+    paid = {"openrouter": {"openai/gpt-4.1-mini", "openai/gpt-4.1-mini:batch", "x-ai/grok-4.3"}}
+    with pytest.raises(PaidModelError) as excinfo:
+        resolve_role_models(cfg, pool, {"openrouter": ["openai/gpt-4.1-mini:free"]}, paid_models=paid)
+    msg = str(excinfo.value)
+    assert "role 'd'" in msg and "openai/gpt-4.1-mini" in msg and ":free" in msg
+
+    # A prefix/glob pattern that would pick a paid model also fails loudly.
+    cfg.roles["d"] = RoleConfig("d", "openrouter", ["openai/gpt-4.1"])
+    with pytest.raises(PaidModelError):
+        resolve_role_models(cfg, pool, {"openrouter": ["openai/gpt-4.1-mini:free"]}, paid_models=paid)
+
+    # A non-OpenRouter role may use the same model id on its own provider (e.g. Groq gpt-oss).
+    cfg.roles["d"] = RoleConfig("d", "openrouter", ["openai/gpt-4.1-mini:free"])
+    cfg.roles["c"] = RoleConfig("c", "groq", ["x-ai/grok-4.3"])
+    resolved, _ = resolve_role_models(
+        cfg,
+        pool,
+        {"groq": ["x-ai/grok-4.3"], "openrouter": ["openai/gpt-4.1-mini:free"]},
+        paid_models=paid,
+    )
+    assert resolved["c"] == ModelChoice("groq", "x-ai/grok-4.3")
+
+
+def test_router_rejects_paid_openrouter_resolved_model():
+    cfg = make_router_config()
+    pool = KeyPool({"groq": ["k1"], "openrouter": ["o1"]})
+    with pytest.raises(PaidModelError):
+        Router(
+            cfg,
+            pool,
+            {"groq": ["m1"], "openrouter": ["x-ai/grok-4.3"]},
+            {"critic_judge": ModelChoice("openrouter", "x-ai/grok-4.3")},
+            completion_fn=lambda **kw: ok_response("ok"),
+        )
+
+
+def test_openrouter_requests_disable_reasoning_and_daily_quota_cools_key():
+    class DailyQuota(Exception):
+        status_code = 429
+
+        def __init__(self):
+            super().__init__(
+                "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock more free requests."
+            )
+
+    def handler(kw, n):
+        if kw["api_key"] == "o1":
+            return DailyQuota()
+        return ok_response("free ok")
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["o1", "o2"]}, handler)
+    res = router.call_text("critic_judge", [{"role": "user", "content": "hi"}])
+
+    assert (res.provider, res.model, res.key_index) == ("openrouter", "m2:free", 1)
+    assert comp.calls[0]["extra_body"] == {"reasoning": {"enabled": False}}
+    snap = pool.snapshot()
+    assert snap["openrouter"][0]["available"] is False
+    assert snap["openrouter"][0]["cooldown_remaining"] == 300.0
+    assert snap["openrouter"][1]["available"] is True
+
+
+def test_openrouter_upstream_rate_limit_disables_model_without_cooling_key():
+    class UpstreamRateLimit(Exception):
+        status_code = 429
+
+        def __init__(self):
+            super().__init__("Provider returned error - m2:free is temporarily rate-limited upstream.")
+
+    clock = FakeClock(1000.0)
+
+    def handler(kw, n):
+        if kw["model"] == "openrouter/m2:free":
+            return UpstreamRateLimit()
+        return ok_response("fallback ok")
+
+    router, comp, pool, _ = _router({"groq": ["k1"], "openrouter": ["o1"]}, handler, clock=clock)
+    res = router.call_text("critic_judge", [{"role": "user", "content": "hi"}])
+    assert (res.provider, res.model) == ("groq", "m1")
+    assert ModelChoice("openrouter", "m2:free") in router.disabled_candidates
+    assert pool.snapshot()["openrouter"][0]["available"] is True
+    assert pool.snapshot()["openrouter"][0]["cooldown_remaining"] == 0.0
