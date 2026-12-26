@@ -5,9 +5,11 @@ A small CLI where multiple LLMs debate a hackathon idea and refine it to survive
 - **Builders (3)** improve user value, technical feasibility, and innovation/pitch.
 - **Critics (3)** attack it as a harsh rejecting judge, a technical-loophole skeptic, and a "this already exists" reviewer.
 - **A moderator** rules on every objection, updates the idea, and scores it against your judging criteria.
-- The loop runs up to 3 rounds and stops early when the score gain is under 5%.
-- A **fresh judge** sees only the final idea and criteria (no debate history) and returns a score, verdict, judge Q&A, and remaining risks.
+- The loop runs up to 3 rounds, keeps the best-scoring idea version across rounds, and stops early when the score gain is under 5%.
+- A score drop is **not** treated as convergence: the next round restarts from the best version and gets a high-severity issue explaining what caused the drop.
+- A **fresh judge** sees only the best-scoring final idea and criteria (no debate history) and returns a score, verdict, judge Q&A, and remaining risks.
 - Optional **Scout** uses Tavily to search for existing solutions (skipped with a warning if `TAVILY_KEYS` is not set).
+- **OpenRouter is free-only**: only models ending in `:free` with zero prompt and completion price are allowed. If `config.yaml` resolves an OpenRouter role to a paid model, the run fails loudly instead of spending money.
 
 Outputs land in `runs/<timestamp>/`: `final.md`, `debate.md`, `scores.json`.
 
@@ -76,19 +78,20 @@ python main.py --idea-file idea.txt --theme "EdTech" --criteria "Impact, Novelty
 
 ## How it works
 
-1. **Live model discovery** — at startup the router fetches each provider's current model list (`/models` for OpenRouter and Groq, `v1beta/models` for Gemini). `config.yaml` maps each role to a provider plus ordered model preferences; these are resolved against the live list (exact matches first, then patterns), avoiding duplicate models across roles where possible. No guessed model IDs are used blindly.
+1. **Live model discovery** — at startup the router fetches each provider's current model list (`/models` for OpenRouter and Groq, `v1beta/models` for Gemini). `config.yaml` maps each role to a provider plus ordered model preferences; these are resolved against the live list (exact matches first, then patterns), avoiding duplicate models across roles where possible. No guessed model IDs are used blindly. OpenRouter models are filtered to zero-priced `:free` entries; paid config picks raise a config error.
 2. **Resilient router**
-   - **429**: parses `retry-after` (header or message), cools that key down, and immediately falls back to the next key, then next model/provider. Cooled keys are not reused until their deadline passes.
+   - **429**: parses `retry-after` (header or message), cools that key down, and immediately falls back to the next key, then next model/provider. Cooled keys are not reused until their deadline passes. OpenRouter upstream model limits disable only that model; free daily quota exhaustion cools that key for the run.
    - **Timeouts / transient errors**: limited retries (2), then the next candidate model/provider.
    - **Model unavailable / insufficient credits**: tries the next key (availability can differ per account), then disables the model for the rest of the run if all keys fail.
    - **Invalid JSON / schema**: tolerant JSON extraction, repair prompt retries (`limits.max_json_retries`), then next candidate.
    - **Caps**: `max_tokens` per call (role-specific requests capped by `limits.max_tokens_per_call`) and `max_calls` per run (`limits.max_calls_per_run`).
+   - **OpenRouter free models**: requests pass `reasoning.enabled=false` so reasoning models don't burn the whole token budget on hidden reasoning; models that require reasoning are skipped via fallback.
 3. **Scout** — optional Tavily search for existing solutions; skipped with a warning if `TAVILY_KEYS` is empty or the search fails.
 4. **Builders** — user value, technical feasibility, innovation & pitch. Each returns only its slice; the slices are merged into a candidate idea. Each sees only the current idea, open issues, context, and scout results.
 5. **Critics** — harsh rejecting judge, technical loopholes, "this already exists". Every objection includes `severity` (high/medium/low), `reason`, `fix`, and `target`.
 6. **Moderator** — accepts or rejects every objection with a reason, marks whether the updated idea already resolves accepted objections, outputs the updated idea, and scores each criterion (0-100, weighted).
-7. **Loop** — repeats steps 4-6 for at most 3 rounds. Next round receives only the current idea and open issues (accepted but unresolved objections), never the full debate history. Stops early when the weighted score gain vs the previous round is below 5% (`limits.stop_gain_threshold`).
-8. **Fresh judge** — receives only the final idea and judging criteria. Returns per-criterion scores, verdict, summary, strengths/weaknesses, judge Q&A (answers with `evidence_in_idea=false` are flagged in `final.md`), and remaining risks.
+7. **Loop** — repeats steps 4-6 for at most 3 rounds. Next round receives only the current idea and open issues (accepted but unresolved objections), never the full debate history. Stops early when the non-negative weighted score gain vs the previous best is below 5% (`limits.stop_gain_threshold`). If the score drops, that round is not convergence: the next round restarts from the best-scoring version and receives an extra `rN-score-drop` issue listing the criteria that dropped and the moderator rationale.
+8. **Fresh judge** — receives only the best-scoring final idea and judging criteria. Returns per-criterion scores, verdict, summary, strengths/weaknesses, judge Q&A (answers with `evidence_in_idea=false` are flagged in `final.md`), and remaining risks.
 9. **No invented facts** — prompts forbid fabricated facts, statistics, market sizes, competitor names, and citations. Unverified claims are kept in `unverified_claims` and listed in `final.md`; suspected competitor risk is framed as unverified when Scout is skipped.
 
 ## Configuration (`config.yaml`)
@@ -97,17 +100,20 @@ python main.py --idea-file idea.txt --theme "EdTech" --criteria "Impact, Novelty
 - `providers`: env variable name (`key_env`), base URL, model-list URL, per-provider timeout.
 - `roles`: `provider` + ordered `prefer` patterns for `ideator`, the 3 builders, the 3 critics, `moderator`, and `fresh_judge`.
 
-The default config spreads roles across Groq, OpenRouter, and Gemini with distinct models for each builder, critic, moderator, and fresh judge. Adjust `prefer` lists to use different models; the router will fall back to other live models/providers automatically.
+The default config spreads roles across Groq, OpenRouter, and Gemini with distinct models for each builder, critic, moderator, and fresh judge. OpenRouter roles use only zero-priced `:free` models; if a `prefer` pattern resolves to a paid OpenRouter model the run raises `PaidModelError` before making calls. Adjust `prefer` lists to use different models; the router will fall back to other live models/providers automatically.
 
 ## Outputs
 
 `runs/<timestamp>/`:
 
 - **`final.md`** — title, one-liner, scores/verdict, Problem, Solution, USP, Target users, Architecture, Tech stack, MVP Scope, Pitch, Judge Q&A, Remaining risks, Unverified claims / assumptions. Headings are localized for `--lang banglish`.
-- **`debate.md`** — inputs, models used (and fallback notes), scout results/skip reason, per-round builder proposals, critic objections, moderator decisions, scores, open issues, stop reason, fresh judge summary, warnings.
-- **`scores.json`** — structured machine-readable record: metadata, resolved/used models, scout results, per-round scores/gains/decisions/open issues/updated ideas, fresh judge output, final idea, safe call log, key-pool cooldown snapshot (no key values).
+- **`debate.md`** — inputs, models used (and fallback notes), scout results/skip reason, per-round builder proposals, critic objections, moderator decisions, scores, score-drop notes, open issues, stop reason, fresh judge summary, warnings.
+- **`scores.json`** — structured machine-readable record: metadata, resolved/used models, scout results, per-round scores/gains/score-drop info/decisions/open issues/updated ideas, fresh judge output, best final idea + `final_idea_round`, safe call log, key-pool cooldown snapshot (no key values).
 
-A committed real run is in `runs/20261226-003730/` (2 rounds, 18 calls, stop rule triggered on a negative gain; fresh judge 68.0/100 "borderline").
+Committed real runs:
+
+- `runs/20261227-032244/` — free-only `--lang banglish` run with an empty idea and live Scout (5 results). 3 rounds, 26 calls, all four OpenRouter roles served by `:free` models. Round 2 dropped from 78.25 to 77.75, so round 3 restarted from the best version and added `r2-score-drop`, improving to 82.5; fresh judge 77.8/100 "accept".
+- `runs/20261226-003730/` — historical run from before the OpenRouter free-only restriction (2 rounds, 18 calls; it used paid OpenRouter models including `x-ai/grok-4.3`, which is why the restriction was added).
 
 ## Tests
 
@@ -117,11 +123,12 @@ All tests use mocked LLM/HTTP APIs (no network or real keys needed):
 python -m pytest -q
 ```
 
-Coverage includes: JSON extraction/repair and truncated-output rejection, 429 `retry-after` cooldown + key rotation, per-key/per-provider fallback, timeout retries, model-unavailable and insufficient-credit handling, call/token caps, live model discovery and role resolution, stop rule (below 5%, exact 5%, max 3 rounds), open-issue handoff without full history, fresh-judge isolation, moderator missing-decision handling, empty-idea ideation, scout skip/success/failure, banglish headings/instructions, output rendering, and key redaction.
+Coverage includes: JSON extraction/repair and truncated-output rejection, 429 `retry-after` cooldown + key rotation, per-key/per-provider fallback, timeout retries, model-unavailable and insufficient-credit handling, OpenRouter free-only filtering and loud failure on paid config picks, OpenRouter reasoning-disable and daily-quota handling, call/token caps, live model discovery and role resolution, stop rule (below 5%, exact 5%, max 3 rounds), score-drop restart from the best version + best-idea retention for `final.md`/fresh judge, open-issue handoff without full history, fresh-judge isolation, moderator missing-decision handling, empty-idea ideation, scout skip/success/failure, banglish headings/instructions, output rendering, and key redaction.
 
 ## Notes / limitations
 
 - LLM output quality varies; the moderator/fresh judge schemas are validated and retried, but a run can still fail if every candidate model is unreachable or over budget.
 - Fresh judge Q&A is grounded only in the final idea; missing evidence is explicitly flagged rather than invented.
 - Scout depends on a Tavily key; without it, novelty is flagged as unverified in prompts/reports.
-- `runs/` contains model-generated text and is committed for the example run; remove old runs if you don't want them in git.
+- OpenRouter free models share upstream rate limits and a daily free-request quota per key; the router rotates keys and falls back to other providers, so a run may use fallback models even when primaries resolve to distinct `:free` models.
+- `runs/` contains model-generated text and is committed for the example runs; remove old runs if you don't want them in git.
