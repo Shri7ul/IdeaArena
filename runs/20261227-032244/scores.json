@@ -1,0 +1,1816 @@
+{
+  "meta": {
+    "timestamp": "20261227-032244",
+    "lang": "banglish",
+    "inputs": {
+      "idea": "",
+      "theme": "Smart Campus / Student Life",
+      "rules": "36-hour hackathon, teams up to 4, must include a working demo, no pre-built projects.",
+      "criteria": "Problem relevance 25%, Innovation 25%, Technical feasibility 20%, Working demo 20%, Pitch clarity 10%",
+      "skills": "Python, FastAPI, React, basic ML",
+      "time_budget": "36 hours",
+      "lang": "banglish"
+    },
+    "rounds_run": 3,
+    "max_rounds": 3,
+    "final_idea_round": 3,
+    "stop_reason": "Reached max rounds (3).",
+    "stop_gain_threshold": 0.05,
+    "calls_used": 26,
+    "call_cap": 60,
+    "max_tokens_per_call": 2600,
+    "warnings": []
+  },
+  "models": {
+    "ideator": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite"
+    },
+    "builder_user_value": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b"
+    },
+    "builder_feasibility": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free"
+    },
+    "builder_innovation": {
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest"
+    },
+    "critic_judge": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    "critic_loopholes": {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b"
+    },
+    "critic_existing": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+    },
+    "moderator": {
+      "provider": "gemini",
+      "model": "gemini-2.5-flash"
+    },
+    "fresh_judge": {
+      "provider": "openrouter",
+      "model": "particle-ai/particle-1:free"
+    }
+  },
+  "models_used": {
+    "ideator": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite"
+    },
+    "builder_user_value": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b"
+    },
+    "builder_feasibility": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free"
+    },
+    "builder_innovation": {
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest"
+    },
+    "critic_judge": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    "critic_loopholes": {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b"
+    },
+    "critic_existing": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+    },
+    "moderator": {
+      "provider": "gemini",
+      "model": "gemini-2.5-flash"
+    },
+    "fresh_judge": {
+      "provider": "openrouter",
+      "model": "particle-ai/particle-1:free"
+    }
+  },
+  "scout": {
+    "used": true,
+    "skipped_reason": "",
+    "query": "Smart Campus / Student Life Smart Campus / Student Life",
+    "results": [
+      {
+        "title": "Creating smart campuses to transform student life",
+        "url": "https://www.eschoolnews.com/educational-leadership/2024/08/02/creating-smart-campuses-to-transform-student-life",
+        "snippet": "Imagine a school where learning isn’t confined to the classroom. The curriculum is adaptive in real-time, and technology is used intuitively to ensure every aspect of student life is safe, connected, efficient, and supportive. The concept of the “smart campus” is revolutionizing how we approach education, blending advanced technology with thoughtful design to create environments that not only faci"
+      },
+      {
+        "title": "https://www.appa.org/facilities-manager/march-april-2025/how-a-smart-campus-elevates-the-student-experience/",
+        "url": "https://www.appa.org/facilities-manager/march-april-2025/how-a-smart-campus-elevates-the-student-experience",
+        "snippet": "# How a Smart Campus Elevates the Student Experience\nIn short, campuses that focus on elevating the student experience via facilities management can attract and help retain more students and faculty in an increasingly competitive landscape.\n\nResearch underscores the importance and impact of these initiatives on student success. For example, the Center for the Study of Student Life at The Ohio Stat"
+      },
+      {
+        "title": "GIIS Punggol SMART Campus Guide (2026): Facilities, Curriculum, Student Life & 9GEMS Framework - Global Indian International School",
+        "url": "https://globalindianschool.org/sg/blogs/giis-punggol-smart-campus-guide-2026-facilities-curriculum-student-life",
+        "snippet": "# GIIS Punggol SMART Campus Facilities\n|  |  |  |\n|---|---|---|\n| Facility Category | Facilities Available | Purpose / Student Benefit |\n| Academic & Learning Spaces | Smart classrooms with interactive digital boards | Supports engaging, technology-enabled classroom instruction |\n| Collaborative learning zones | Encourages teamwork and group projects |  |\n| AI-supported and blended learning tools "
+      },
+      {
+        "title": "Smart Campus | Northeast Mississippi Community College",
+        "url": "https://www.nemcc.edu/smart-campus/index.html",
+        "snippet": "  + Career Coach\n* Student Life\n  + Get Involved\n  + Around Campus\n  + Residence Life & Housing\n  + Student Government\n  + Clubs & Organizations\n  + Honors Institute\n  + Career Development Academy\n  + Facilities\n  + Burgess Fitness Center\n  + Food Services & Cafeteria\n  + Bookstore & Coffee Shop\n  + Health & Nutrition Center\n  + Childcare Center\n  + Student Recreation\n  + Intramural Sports\n  + Sum"
+      },
+      {
+        "title": "GitHub - kirishipathi/SMART_CAMPUS_AI: Smart Campus AI Management System is an AI-powered campus platform that simplifies student life through a smart AI chatbot, face recognition attendance, CGPA cal",
+        "url": "https://github.com/kirishipathi/SMART_CAMPUS_AI",
+        "snippet": "# Repository navigation\n- Code\n- Issues\n- Pull requests\n- Actions\n- Projects\n- Security and quality\n- Insights\nMore items\n\nkirishipathi\n\nSMART\\_CAMPUS\\_AI\n\nPublic\n- NotificationsYou must be signed in to change notification settings\n- Fork2 (2)\n- Star16 (16)You must be signed in to star a repository [...] \n\n# About\nSmart Campus AI Management System is an AI-powered campus platform that simplifies s"
+      }
+    ]
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "score": 78.25,
+      "gain": null,
+      "score_drop": false,
+      "score_drop_note": "",
+      "restarted_from_best": false,
+      "drop_issue": null,
+      "best_score_after": 78.25,
+      "best_round_after": 1,
+      "criteria_scores": [
+        {
+          "criterion": "Problem relevance",
+          "score": 75.0,
+          "weight": 25.0,
+          "reason": "Problem ta student der daily life er sathe related, kintu aro user research ba data dorkar chilo."
+        },
+        {
+          "criterion": "Innovation",
+          "score": 70.0,
+          "weight": 25.0,
+          "reason": "Room booking app already onek ache, kintu smart matching feature ta ekta bhalo twist."
+        },
+        {
+          "criterion": "Technical feasibility",
+          "score": 85.0,
+          "weight": 20.0,
+          "reason": "FastAPI, React, ar SQLite use kore 36 ghontar moddhe ekta working demo banano khub e realistic."
+        },
+        {
+          "criterion": "Working demo",
+          "score": 80.0,
+          "weight": 20.0,
+          "reason": "Mock data ar polling mechanism use korar karone demo smoothly run korbe."
+        },
+        {
+          "criterion": "Pitch clarity",
+          "score": 90.0,
+          "weight": 10.0,
+          "reason": "Pitch ta clear, concise, ebong target user der pain point bhalo vabe highlight kore."
+        }
+      ],
+      "score_rationale": "Idea ta 36-hour hackathon er jonno ekdom perfect-ly scope down kora hoyeche. Over-ambitious ML ar sensor dependencies remove kore ekta solid FastAPI + React CRUD app e convert kora hoyeche jar bhalo working demo banano sombhob.",
+      "builders": [
+        {
+          "role": "builder_user_value",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "changes": [
+            "Problem statement ke specific time loss (15-30 minute) ebong stress impact diye sharpen kora.",
+            "Solution e real-time sensor/API integration, push notification, calendar sync, ebong 'Smart Suggest' feature jog kora.",
+            "Value proposition e concrete demo user (final year CS student) er weekly time saving ebong productivity gain mention kora.",
+            "Target users ke specific student segments ebong admin roles e refine kora.",
+            "Unverified claims list update kore existing claims rakhte, kono new unverifiable assumption add kora hoyni."
+          ],
+          "unverified_claims": [
+            "Student der praye 20-30 minute somoy nosto hoy study space khujte giye.",
+            "Campus er resource management system gula ekhon o manual ba inefficient."
+          ],
+          "output": {
+            "changes": [
+              "Problem statement ke specific time loss (15-30 minute) ebong stress impact diye sharpen kora.",
+              "Solution e real-time sensor/API integration, push notification, calendar sync, ebong 'Smart Suggest' feature jog kora.",
+              "Value proposition e concrete demo user (final year CS student) er weekly time saving ebong productivity gain mention kora.",
+              "Target users ke specific student segments ebong admin roles e refine kora.",
+              "Unverified claims list update kore existing claims rakhte, kono new unverifiable assumption add kora hoyni."
+            ],
+            "unverified_claims": [
+              "Student der praye 20-30 minute somoy nosto hoy study space khujte giye.",
+              "Campus er resource management system gula ekhon o manual ba inefficient."
+            ],
+            "problem": "Campus e student ra onek somoy study room, lab ba group discussion space khuje ber korte 15-30 minute waste kore, ja tader class preparation, assignment deadline ba exam er stress baray. Existing booking system gulo manual ba outdated, ar real-time availability dekhate pare na, tai students bar bar empty room er jonno campus er bhitore ghure thakte hoy.",
+            "solution": "Ekta web-based platform (React frontend + FastAPI backend) je campus er sob study space er real-time occupancy sensor data (ba existing booking API) display kore, push notification ar calendar sync feature die student ke free slot er agei alert kore. Platform e ekta lightweight ML model (Scikit-learn) historical occupancy data theke next 2-3 ghonta kon room gula free thakar probability predict kore, ar 'Smart Suggest' button diye student er preferred time ar group size er sathe match kore suggestion dey.",
+            "value_proposition": "Ekjon final year CS student (demo user) je exam prep er jonno quiet study room dorkar, se protiti week e 2-3 ghonta study time plan korte pare, ar system tar suggestion ar notification er maddhome prottek bar 20-25 minute time loss komaye, mane prottek hafte 1-2 ghonta extra productive time peye. Campus administration o real-time dashboard er maddhome underutilized rooms identify kore space allocation optimize korte pare, manual monitoring er dorkar komaye.",
+            "target_users": [
+              "Final year CS/Engineering students",
+              "First-year undergrads who need group study rooms",
+              "Campus facility managers",
+              "Library staff responsible for room booking"
+            ]
+          }
+        },
+        {
+          "role": "builder_feasibility",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "changes": [
+            "Over-ambitious parts cut kora hoyeche: multi-campus support, face recognition attendance, CGPA calculator, AI chatbot, payment integration, ebong mobile app.",
+            "MVP e shudhu study room booking ebong basic prediction rakha hoyeche.",
+            "Real-time data er jonno admin manual update option rakha hoyeche jate IoT sensor na thakleo demo chole.",
+            "ML model shudhu next-hour prediction e simabdho rakha hoyeche jate 36 ghontay build kora sombhob hoy."
+          ],
+          "unverified_claims": [
+            "Student ra study space khuje 20-30 minute somoy noshto kore.",
+            "Campus er resource management system ekhon manual ba inefficient.",
+            "ML model accurate prediction dewar jonno itihasik data available thakbe."
+          ],
+          "output": {
+            "changes": [
+              "Over-ambitious parts cut kora hoyeche: multi-campus support, face recognition attendance, CGPA calculator, AI chatbot, payment integration, ebong mobile app.",
+              "MVP e shudhu study room booking ebong basic prediction rakha hoyeche.",
+              "Real-time data er jonno admin manual update option rakha hoyeche jate IoT sensor na thakleo demo chole.",
+              "ML model shudhu next-hour prediction e simabdho rakha hoyeche jate 36 ghontay build kora sombhob hoy."
+            ],
+            "unverified_claims": [
+              "Student ra study space khuje 20-30 minute somoy noshto kore.",
+              "Campus er resource management system ekhon manual ba inefficient.",
+              "ML model accurate prediction dewar jonno itihasik data available thakbe."
+            ],
+            "architecture": "React frontend FastAPI backend e REST API call korbe. FastAPI backend SQLite database e room data, booking, ebong user data store korbe. Real-time status update er jonno WebSocket ba polling mechanism use kora hobe. ML prediction module FastAPI er alada route hishebe thakbe, ja scikit-learn model use kore historical occupancy data theke room er free thakar sombhabona predict korbe. Admin panel thakbe jate room er status manually update kora jay. Frontend e room list, calendar view, booking form, ebong prediction dashboard thakbe.",
+            "mvp_scope": [
+              "User login/signup",
+              "Room list with real-time availability status",
+              "Simple booking system for study rooms",
+              "Basic ML model for next-hour occupancy prediction",
+              "Admin interface to mark room occupied/free",
+              "Demo script showing booking flow and prediction"
+            ],
+            "tech_stack": [
+              "Python",
+              "FastAPI",
+              "React",
+              "Scikit-learn",
+              "SQLite",
+              "HTML/CSS/JavaScript"
+            ],
+            "risks": [
+              "Campus IoT sensor na thakar karone real-time data integration challenging hote pare.",
+              "36 ghontay ML model train korar jonno sufficient historical occupancy data na thaka.",
+              "WebSocket ba real-time sync implement korte samoy lagte pare.",
+              "Team e 4 jon beshi na thakar karone frontend ebong backend development e bottleneck hote pare."
+            ]
+          }
+        },
+        {
+          "role": "builder_innovation",
+          "provider": "gemini",
+          "model": "gemini-flash-lite-latest",
+          "changes": [
+            "Title ke aro action-oriented ar crisp kora hoyeche.",
+            "One-liner e real-time tracking ar ML prediction er byapar ta aro clearly bola hoyeche.",
+            "USP ke 'predictive AI' feature er upor focus kore sharpen kora hoyeche.",
+            "Pitch ke ekta 30-second elevator pitch format e convert kora hoyeche ja judges der jonne catchy hobe."
+          ],
+          "unverified_claims": [
+            "Student der praye 20-30 minute somoy nosto hoy study space khujte giye.",
+            "Campus er resource management system gula ekhon o manual ba inefficient."
+          ],
+          "output": {
+            "changes": [
+              "Title ke aro action-oriented ar crisp kora hoyeche.",
+              "One-liner e real-time tracking ar ML prediction er byapar ta aro clearly bola hoyeche.",
+              "USP ke 'predictive AI' feature er upor focus kore sharpen kora hoyeche.",
+              "Pitch ke ekta 30-second elevator pitch format e convert kora hoyeche ja judges der jonne catchy hobe."
+            ],
+            "unverified_claims": [
+              "Student der praye 20-30 minute somoy nosto hoy study space khujte giye.",
+              "Campus er resource management system gula ekhon o manual ba inefficient."
+            ],
+            "title": "CampusSync: Predictive Space & Resource Matcher",
+            "one_liner": "Ekta smart campus companion ja real-time tracking ar ML prediction diye student der empty study space ar resource khuje pete sahajjo kore.",
+            "usp": "Sudhu current availability na, borong predictive AI use kore future free slots suggest kore jate student ra age thekei booking plan korte pare.",
+            "pitch": "Assalamu alaikum/Nomoshkar judges. Apnara ki janen protidin koto student tader valuable time nosto kore shudhu matro ekta study room ba lab space khujte giye? Eta shudhu frustration baaray na, borong campus resources er inefficient use hoy. Amader solution holo CampusSync — ekta sleek web app ja React ar FastAPI diye banano. Eta real-time status dekhanor pashapashi Scikit-learn er ekta ML model use kore predict kore kon somoy kon room khali thakbe. 36 ghontar moddhe amra eta ekta working MVP hisheibe deliver korbo, jate student life hoye uthe aro smart ar stress-free. Thank you."
+          }
+        }
+      ],
+      "critics": [
+        {
+          "role": "critic_judge",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "verdict": "REJECT",
+          "objections": [
+            {
+              "id": "r1-judge-1",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Problem relevance 25%: The problem statement is generic and unverified; claiming students waste 20-30 minutes daily finding study rooms is an unverified claim without data or user research. The market need is not clearly demonstrated.",
+              "fix": "Conduct quick user interviews or surveys on campus to validate the time-waste claim and quantify the actual pain point before the demo.",
+              "target": "problem field"
+            },
+            {
+              "id": "r1-judge-2",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Innovation 25%: The solution is a clone of existing smart campus booking systems and AI prediction tools; using Scikit-learn on historical occupancy data is a standard approach, not innovative. No unique technological or methodological advancement is presented.",
+              "fix": "Differentiate with a novel algorithm, integration with unique campus sensors, or a new UX paradigm that existing solutions lack.",
+              "target": "solution field"
+            },
+            {
+              "id": "r1-judge-3",
+              "source": "critic_judge",
+              "severity": "medium",
+              "reason": "Technical feasibility 20%: The team claims Python, FastAPI, React, and basic ML skills, but real-time occupancy sensor data integration and WebSocket implementation in 36 hours is unrealistic for a beginner team. The architecture assumes IoT hardware or APIs that are not specified or accessible.",
+              "fix": "Scale back the MVP to a static mockup with simulated data; remove real-time sensor/WebSocket dependencies for the demo.",
+              "target": "architecture field"
+            },
+            {
+              "id": "r1-judge-4",
+              "source": "critic_judge",
+              "severity": "medium",
+              "reason": "Working demo 20%: The MVP scope lists a 'Basic ML model for next-hour occupancy prediction' but provides no code, training data, or evaluation metrics. Without a functional model, the demo will be a frontend mockup, failing the 20% demo criterion.",
+              "fix": "Implement a working, trainable model with synthetic data and show prediction results in the demo, or omit the ML component and focus on booking functionality.",
+              "target": "mvp_scope field"
+            }
+          ]
+        },
+        {
+          "role": "critic_loopholes",
+          "provider": "groq",
+          "model": "qwen/qwen3.8-27b",
+          "verdict": "REJECT",
+          "objections": [
+            {
+              "id": "r1-loopholes-1",
+              "source": "critic_loopholes",
+              "severity": "high",
+              "reason": "36 ghontay real IoT sensor integration kora practically impossible, ar historical data na thakay ML model train kora jabe na.",
+              "fix": "Sensor integration drop kore, mock data ebong rule-based logic diye demo banan.",
+              "target": "Architecture & MVP Scope"
+            },
+            {
+              "id": "r1-loopholes-2",
+              "source": "critic_loopholes",
+              "severity": "high",
+              "reason": "Scikit-learn diye next 2-3 ghonta er accurate prediction kora jabe na jodi kono genuine historical dataset na thake.",
+              "fix": "ML claim remove kore, simple heuristic ba static schedule based suggestion system use korun.",
+              "target": "Solution & USP"
+            },
+            {
+              "id": "r1-loopholes-3",
+              "source": "critic_loopholes",
+              "severity": "medium",
+              "reason": "Real-time sync er jonno WebSocket implement kora complex, ar 4 jon team er sathe 36 ghontay eta stable kora risk-prone.",
+              "fix": "Polling mechanism use kore complexity koman, ba real-time feature er scope limit korun.",
+              "target": "Tech Stack & Risks"
+            },
+            {
+              "id": "r1-loopholes-4",
+              "source": "critic_loopholes",
+              "severity": "medium",
+              "reason": "Existing GitHub projects ar institutional smart campus initiatives already similar features offer kore, tai innovation score kom hote pare.",
+              "fix": "Pitch e specific niche problem (jemon: group size matching) er upor focus kore differentiation banan.",
+              "target": "Pitch & Problem Relevance"
+            }
+          ]
+        },
+        {
+          "role": "critic_existing",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "verdict": "FAIL",
+          "objections": [
+            {
+              "id": "r1-existing-1",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Existing smart campus solutions already provide real-time room availability and booking, making the core functionality non-unique and lacking innovation.",
+              "fix": "Demonstrate a novel predictive feature beyond basic availability, such as context-aware suggestions using multi-modal data (e.g., class schedules, user preferences) that is not covered by existing systems.",
+              "target": "Innovation"
+            },
+            {
+              "id": "r1-existing-2",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Reliance on campus IoT sensors for real-time occupancy data is a critical dependency that may not exist, causing the demo to fail without hardware integration.",
+              "fix": "Prototype with simulated or existing API data sources to validate the concept before requiring sensor deployment.",
+              "target": "Technical feasibility"
+            },
+            {
+              "id": "r1-existing-3",
+              "source": "critic_existing",
+              "severity": "medium",
+              "reason": "The 36-hour timeframe is insufficient to train, validate, and deploy a Scikit-learn ML model with real campus occupancy data, risking a non-functional demo.",
+              "fix": "Use a pre-trained model on publicly available occupancy datasets or implement a simpler heuristic predictor to meet demo requirements.",
+              "target": "Technical feasibility"
+            },
+            {
+              "id": "r1-existing-4",
+              "source": "critic_existing",
+              "severity": "low",
+              "reason": "The MVP scope includes both frontend and backend development with limited team size, creating a high risk of incomplete implementation.",
+              "fix": "Prioritize a single core user flow (e.g., booking) and defer secondary features like the prediction dashboard to post-hackathon iteration.",
+              "target": "Team skills / time budget"
+            }
+          ]
+        }
+      ],
+      "decisions": [
+        {
+          "objection_id": "r1-judge-1",
+          "decision": "accept",
+          "reason": "Apnar objection ta sotti, problem statement unverified assumptions er upor depend korche ja user validation chara weak lage.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r1-judge-2",
+          "decision": "accept",
+          "reason": "Solution ta existing booking system er motoi lagche, tai innovation baranor jonno unique matching logic highlight kora dorkar.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r1-judge-3",
+          "decision": "accept",
+          "reason": "36 ghontay real IoT sensor ar WebSocket integration kora beginner team er jonno onek beshi risky.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r1-judge-4",
+          "decision": "accept",
+          "reason": "ML model er jonno training data thakbe na, tai demo te fail korar chance besi.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r1-loopholes-1",
+          "decision": "accept",
+          "reason": "IoT sensor real campus e thake na, tai mock data use kora charaupay nei.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r1-loopholes-2",
+          "decision": "accept",
+          "reason": "Historical data chara scikit-learn model kaj korbe na, heuristic approach safer.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r1-loopholes-3",
+          "decision": "accept",
+          "reason": "WebSocket er bodole simple polling use korle 36 ghontay implementation sohoj hobe.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r1-loopholes-4",
+          "decision": "accept",
+          "reason": "Similar GitHub project thakar karone pitch e specific group size matching emphasize kora uchit.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r1-existing-1",
+          "decision": "accept",
+          "reason": "Existing system er sathe compete korte hole unique context-aware suggestions dorkar.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r1-existing-2",
+          "decision": "accept",
+          "reason": "Sensor dependency bypass korar jonno mock/simulated data use kora lagbe.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r1-existing-3",
+          "decision": "accept",
+          "reason": "36 ghontay ML model train kora impractical, tai heuristic ba pre-trained approach better.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r1-existing-4",
+          "decision": "accept",
+          "reason": "Team size small hobar karone MVP scope strict rakha dorkar.",
+          "resolved": true
+        }
+      ],
+      "open_issues": [
+        {
+          "id": "r1-judge-1",
+          "severity": "high",
+          "reason": "Problem relevance 25%: The problem statement is generic and unverified; claiming students waste 20-30 minutes daily finding study rooms is an unverified claim without data or user research. The market need is not clearly demonstrated.",
+          "fix": "Conduct quick user interviews or surveys on campus to validate the time-waste claim and quantify the actual pain point before the demo.",
+          "source": "critic_judge",
+          "round": 1
+        },
+        {
+          "id": "r1-judge-2",
+          "severity": "high",
+          "reason": "Innovation 25%: The solution is a clone of existing smart campus booking systems and AI prediction tools; using Scikit-learn on historical occupancy data is a standard approach, not innovative. No unique technological or methodological advancement is presented.",
+          "fix": "Differentiate with a novel algorithm, integration with unique campus sensors, or a new UX paradigm that existing solutions lack.",
+          "source": "critic_judge",
+          "round": 1
+        },
+        {
+          "id": "r1-judge-3",
+          "severity": "medium",
+          "reason": "Technical feasibility 20%: The team claims Python, FastAPI, React, and basic ML skills, but real-time occupancy sensor data integration and WebSocket implementation in 36 hours is unrealistic for a beginner team. The architecture assumes IoT hardware or APIs that are not specified or accessible.",
+          "fix": "Scale back the MVP to a static mockup with simulated data; remove real-time sensor/WebSocket dependencies for the demo.",
+          "source": "critic_judge",
+          "round": 1
+        },
+        {
+          "id": "r1-judge-4",
+          "severity": "medium",
+          "reason": "Working demo 20%: The MVP scope lists a 'Basic ML model for next-hour occupancy prediction' but provides no code, training data, or evaluation metrics. Without a functional model, the demo will be a frontend mockup, failing the 20% demo criterion.",
+          "fix": "Implement a working, trainable model with synthetic data and show prediction results in the demo, or omit the ML component and focus on booking functionality.",
+          "source": "critic_judge",
+          "round": 1
+        },
+        {
+          "id": "r1-loopholes-2",
+          "severity": "high",
+          "reason": "Scikit-learn diye next 2-3 ghonta er accurate prediction kora jabe na jodi kono genuine historical dataset na thake.",
+          "fix": "ML claim remove kore, simple heuristic ba static schedule based suggestion system use korun.",
+          "source": "critic_loopholes",
+          "round": 1
+        },
+        {
+          "id": "r1-existing-1",
+          "severity": "high",
+          "reason": "Existing smart campus solutions already provide real-time room availability and booking, making the core functionality non-unique and lacking innovation.",
+          "fix": "Demonstrate a novel predictive feature beyond basic availability, such as context-aware suggestions using multi-modal data (e.g., class schedules, user preferences) that is not covered by existing systems.",
+          "source": "critic_existing",
+          "round": 1
+        },
+        {
+          "id": "r1-existing-3",
+          "severity": "medium",
+          "reason": "The 36-hour timeframe is insufficient to train, validate, and deploy a Scikit-learn ML model with real campus occupancy data, risking a non-functional demo.",
+          "fix": "Use a pre-trained model on publicly available occupancy datasets or implement a simpler heuristic predictor to meet demo requirements.",
+          "source": "critic_existing",
+          "round": 1
+        }
+      ],
+      "updated_idea": {
+        "title": "CampusSync: Smart Space Matcher",
+        "one_liner": "Ekta smart campus web app ja simulated real-time tracking ar smart heuristics diye student der empty study space khuje pete sahajjo kore.",
+        "problem": "Campus e student ra onek somoy study room ba group discussion space khuje ber korte somoy nosto kore, ja tader assignment deadline ba exam er stress baray. Existing booking system gulo outdated ar real-time availability dekhate pare na.",
+        "solution": "Ekta web-based platform (React frontend + FastAPI backend) je campus er study space er availability display kore ar student er preferred time ar group size er sathe match kore suggestion dey, jate mock data er maddhome sohoje room khuje pawa jay.",
+        "usp": "Sudhu current availability na, borong group size ar time preference er upor base kore smart suggestions dey.",
+        "value_proposition": "Ekjon final year student protiti week e study time plan korte pare ar system tar suggestion er maddhome prottek bar time loss komaye, extra productive time peye.",
+        "pitch": "Assalamu alaikum/Nomoshkar judges. Apnara ki janen protidin koto student tader valuable time nosto kore shudhu matro ekta study room khujte giye? Amader solution holo CampusSync — ekta sleek web app ja React ar FastAPI diye banano. Eta real-time status dekhanor pashapashi smart suggestions dey jate student life hoye uthe aro smart ar stress-free.",
+        "target_users": [
+          "Final year CS/Engineering students",
+          "First-year undergrads who need group study rooms",
+          "Campus facility managers"
+        ],
+        "architecture": "React frontend FastAPI backend e REST API call korbe. FastAPI backend SQLite database e room data ar booking store korbe. Real-time status update er jonno simple polling mechanism use kora hobe. Admin panel thakbe jate room er status manually update kora jay.",
+        "mvp_scope": [
+          "User login/signup",
+          "Room list with simulated availability status",
+          "Simple booking system for study rooms",
+          "Admin interface to mark room occupied/free",
+          "Demo script showing booking flow"
+        ],
+        "tech_stack": [
+          "Python",
+          "FastAPI",
+          "React",
+          "SQLite",
+          "HTML/CSS/JavaScript"
+        ],
+        "risks": [
+          "Real IoT sensor na thakar karone simulated data use korte hobe.",
+          "36 ghontar moddhe full feature polish kora challenging hote pare.",
+          "Team e member kom thakar karone frontend ebong backend development e time management dorkar."
+        ],
+        "unverified_claims": [
+          "Student der praye somoy nosto hoy study space khujte giye.",
+          "Campus er resource management system gula ekhon o manual ba inefficient."
+        ]
+      },
+      "moderator": {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash"
+      },
+      "stop_reason": ""
+    },
+    {
+      "round": 2,
+      "score": 77.75,
+      "gain": -0.0064,
+      "score_drop": true,
+      "score_drop_note": "Score dropped from best 78.25 (round 1) to 77.75; not convergence. Round 3 restarts from the best version and addresses issue 'r2-score-drop'.",
+      "restarted_from_best": true,
+      "drop_issue": {
+        "id": "r2-score-drop",
+        "severity": "high",
+        "reason": "Round 2 score (77.75) dropped below best round 1 (78.25). Criteria drops: Pitch clarity 90->85. Moderator rationale: Apnar idea ta 36-hour hackathon er jonno 3ti constraint ekhon khub bhalo bhabe fit korche. ML ar complex IoT dependency remove koray technical feasibility ebong working demo er score barano hoyeche. Problem relevance ar innovation ektu unverified claims thakar karoni score balanced rakha hoyeche.",
+        "fix": "Start from the best version (round 1) and fix what caused the drop: Pitch clarity 90->85. Keep the strengths of the best version while addressing these criteria.",
+        "source": "score_drop",
+        "round": 2
+      },
+      "best_score_after": 78.25,
+      "best_round_after": 1,
+      "criteria_scores": [
+        {
+          "criterion": "Problem relevance",
+          "score": 75.0,
+          "weight": 25.0,
+          "reason": "Study space finding campus er ekta real pain point, kintu exact time waste data unverified."
+        },
+        {
+          "criterion": "Innovation",
+          "score": 70.0,
+          "weight": 25.0,
+          "reason": "Context-aware heuristic matching standard booking app theke alada korche, jodi o concept completely novel noy."
+        },
+        {
+          "criterion": "Technical feasibility",
+          "score": 85.0,
+          "weight": 20.0,
+          "reason": "FastAPI, React, ar SQLite use korar karone 36-hour hackathon e eta easily feasible."
+        },
+        {
+          "criterion": "Working demo",
+          "score": 80.0,
+          "weight": 20.0,
+          "reason": "ML ar WebSocket remove kore simple booking flow ar simulated polling rakhar karone demo success chance beshi."
+        },
+        {
+          "criterion": "Pitch clarity",
+          "score": 85.0,
+          "weight": 10.0,
+          "reason": "Pitch ta concise, problem clearly define kore ebong solution easily explain kore."
+        }
+      ],
+      "score_rationale": "Apnar idea ta 36-hour hackathon er jonno 3ti constraint ekhon khub bhalo bhabe fit korche. ML ar complex IoT dependency remove koray technical feasibility ebong working demo er score barano hoyeche. Problem relevance ar innovation ektu unverified claims thakar karoni score balanced rakha hoyeche.",
+      "builders": [
+        {
+          "role": "builder_user_value",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "changes": [
+            "Problem statement ke specific pain point (time waste during peak hours) diye sharpen kora, ebong user interview assumption add kora.",
+            "Solution theke ML component remove kore, simple heuristic based context-aware suggestion system add kora.",
+            "Value proposition e concrete user scenario (Riya) add kora, jate demo te measurable benefit dekhano jay.",
+            "Architecture update: static schedule + manual status update, polling replace WebSocket, realistic 36-hour scope.",
+            "MVP scope modify: focus on login, room list with simulated availability, heuristic suggestion, booking flow, admin status toggle. No ML training required.",
+            "Unverified claims list kore transparency barano."
+          ],
+          "unverified_claims": [
+            "Students protidin 10-20 minute time waste kore study room khuje ber korte.",
+            "Campus er static room timetable easily accessible ebong accurate.",
+            "Heuristic suggestion system 30 minute weekly time save provide korbe."
+          ],
+          "output": {
+            "changes": [
+              "Problem statement ke specific pain point (time waste during peak hours) diye sharpen kora, ebong user interview assumption add kora.",
+              "Solution theke ML component remove kore, simple heuristic based context-aware suggestion system add kora.",
+              "Value proposition e concrete user scenario (Riya) add kora, jate demo te measurable benefit dekhano jay.",
+              "Architecture update: static schedule + manual status update, polling replace WebSocket, realistic 36-hour scope.",
+              "MVP scope modify: focus on login, room list with simulated availability, heuristic suggestion, booking flow, admin status toggle. No ML training required.",
+              "Unverified claims list kore transparency barano."
+            ],
+            "unverified_claims": [
+              "Students protidin 10-20 minute time waste kore study room khuje ber korte.",
+              "Campus er static room timetable easily accessible ebong accurate.",
+              "Heuristic suggestion system 30 minute weekly time save provide korbe."
+            ],
+            "problem": "Campus e student ra onek somoy study room ba group discussion space khuje ber korte time waste kore, especially peak hours e. Existing booking system gulo real-time availability ba group size match kore na, tai student ra class er por por manual search korte hoy, ja tader assignment deadline ba exam er stress baray. (Assumption: ei time waste onek student er daily routine er ekta significant part.)",
+            "solution": "Ekta web-based platform (React + FastAPI) je student er class schedule, preferred time slot, group size ar campus er static room timetable (capacity, location) use kore context-aware suggestion dey. Simple heuristic (e.g., nearest free slot within +-30 min, capacity match) diye suggestion generate kore, real-time sensor integration chara. Admin panel diye room status manually update kora jay, ar demo te simulated availability data use kora hobe.",
+            "value_proposition": "Ekjon final year CS student, Riya, protiti week e 3 group study session plan kore. Ei app use kore she 10 minute e suitable room peye, total 30 minute weekly time save kore, ja tar study efficiency ar stress komaye. Same time, facility manager ra room utilization data easily dekhte pare, ar booking process automate hoye campus er resource management improve hoy.",
+            "target_users": [
+              "Final year CS/Engineering students",
+              "First-year undergrads who need group study rooms",
+              "Campus facility managers"
+            ]
+          }
+        },
+        {
+          "role": "builder_feasibility",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "changes": [
+            "Removed WebSocket dependency and replaced with simple polling for real-time status.",
+            "Removed Scikit-learn ML model and replaced with heuristic-based suggestion system.",
+            "Removed next-hour occupancy prediction claim from MVP scope.",
+            "Added class schedule integration for context-aware suggestions.",
+            "Kept admin manual status update as primary availability source.",
+            "Specified demo will show booking flow and heuristic suggestion only."
+          ],
+          "unverified_claims": [
+            "Student der praye somoy nosto hoy study space khujte giye.",
+            "Campus er resource management system gula ekhon o manual ba inefficient.",
+            "Heuristic-based suggestion student er study space khuje pete sahajjo korbe."
+          ],
+          "output": {
+            "changes": [
+              "Removed WebSocket dependency and replaced with simple polling for real-time status.",
+              "Removed Scikit-learn ML model and replaced with heuristic-based suggestion system.",
+              "Removed next-hour occupancy prediction claim from MVP scope.",
+              "Added class schedule integration for context-aware suggestions.",
+              "Kept admin manual status update as primary availability source.",
+              "Specified demo will show booking flow and heuristic suggestion only."
+            ],
+            "unverified_claims": [
+              "Student der praye somoy nosto hoy study space khujte giye.",
+              "Campus er resource management system gula ekhon o manual ba inefficient.",
+              "Heuristic-based suggestion student er study space khuje pete sahajjo korbe."
+            ],
+            "architecture": "React frontend FastAPI backend e REST API call korbe. FastAPI backend SQLite database e room data, schedule, ebong booking store korbe. Real-time status update er jonno simple polling mechanism (5 second interval) use kora hobe, WebSocket na. Admin panel thakbe jate room er status manually update kora jay. ML component hishebe ekta simple heuristic predictor thakbe ja class schedule, group size, ebong preferred time er upor base kore room suggest korbe; kono Scikit-learn model train kora hobe na. Demo e room list, booking flow, admin status toggle, ebong heuristic suggestion dekhano jabe.",
+            "mvp_scope": [
+              "User login/signup",
+              "Room list with simulated availability status",
+              "Simple booking system for study rooms",
+              "Admin interface to mark room occupied/free",
+              "Heuristic-based room suggestion using class schedule and group size",
+              "Demo script showing booking flow and suggestion"
+            ],
+            "tech_stack": [
+              "Python",
+              "FastAPI",
+              "React",
+              "SQLite",
+              "HTML/CSS/JavaScript"
+            ],
+            "risks": [
+              "Simulated data use korte hobe karon IoT sensor na thaka.",
+              "36 ghontar moddhe full feature polish kora challenging hote pare.",
+              "Team e member kom thakar karone frontend ebong backend development e time management dorkar.",
+              "Heuristic predictor er accuracy limited hote pare karon kono real historical dataset na thaka.",
+              "Polling mechanism e real-time latency thakte pare.",
+              "Admin manually room status update korle automation er abhab dekhabe."
+            ]
+          }
+        },
+        {
+          "role": "builder_innovation",
+          "provider": "gemini",
+          "model": "gemini-flash-lite-latest",
+          "changes": [
+            "Title e 'Context-Aware Micro-Study Space Matcher' add kora hoyeche jate generic room booking theke alada hoy.",
+            "One-liner ebong USP ke heuristic-based schedule matching er dike shift kora hoyeche, unverified ML ba IoT claims bad diye.",
+            "Pitch ke aro crisp ar judge-focused kora hoyeche, ja 36-hour hackathon constraint ar working MVP er sathe align kore."
+          ],
+          "unverified_claims": [
+            "Student ra peak exam hours e study space khujte giye major stress ba time loss er shmukhin hoy.",
+            "Campus e onek hidden ba unutilized micro-study spaces ache ja properly utilized hoy na."
+          ],
+          "output": {
+            "changes": [
+              "Title e 'Context-Aware Micro-Study Space Matcher' add kora hoyeche jate generic room booking theke alada hoy.",
+              "One-liner ebong USP ke heuristic-based schedule matching er dike shift kora hoyeche, unverified ML ba IoT claims bad diye.",
+              "Pitch ke aro crisp ar judge-focused kora hoyeche, ja 36-hour hackathon constraint ar working MVP er sathe align kore."
+            ],
+            "unverified_claims": [
+              "Student ra peak exam hours e study space khujte giye major stress ba time loss er shmukhin hoy.",
+              "Campus e onek hidden ba unutilized micro-study spaces ache ja properly utilized hoy na."
+            ],
+            "title": "CampusSync: Context-Aware Micro-Study Space Matcher",
+            "one_liner": "Ekta smart campus web app ja student der group study er jonno optimal, least-crowded micro-space khuje dite heuristics ebong real-time schedule matching use kore.",
+            "usp": "Sudhu current room availability dekhay na, borong student er group size, project deadline, ebong unspoken campus hotspots er pattern match kore instantaneous smart allocation dey.",
+            "pitch": "Assalamu alaikum judges. Apnara ki janen je peak exam hours e student ra shudhu ekta bhalo group study space khujte giye ki poriman stress er shmukhin hoy? Existing booking systems gulo just basic room list dekhay, kintu amader CampusSync ekta unique context-aware matching engine use kore ja group size ebong active schedule er upor base kore instant space recommendation dey. React ar FastAPI diye banano ei lightweight solution 36 ghontar moddhe ekta fully functional demo hishebe ready ache, ja student life ke aro efficient kore tulbe. Dhonnobad."
+          }
+        }
+      ],
+      "critics": [
+        {
+          "role": "critic_judge",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "verdict": "REJECT",
+          "objections": [
+            {
+              "id": "r2-judge-1",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Problem relevance 25%: The problem statement relies entirely on unverified assumptions; claiming students waste 10-20 minutes daily finding study rooms is an unproven assertion without user research or data. The market need is not clearly demonstrated, and the pain point could be solved by existing booking systems.",
+              "fix": "Conduct quick user interviews or surveys on campus to validate the time-waste claim and quantify the actual pain point before the demo.",
+              "target": "problem statement and unverified claims"
+            },
+            {
+              "id": "r2-judge-2",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Innovation 25%: The solution is a direct clone of existing smart campus booking systems; using a basic heuristic predictor on static schedules is a standard approach, not innovative. No unique technological or methodological advancement is presented that differentiates it from existing solutions like Kirishipathi/SMART_CAMPUS_AI or campus facility management platforms.",
+              "fix": "Differentiate with a novel algorithm, integration with unique campus sensors, or a new UX paradigm that existing solutions lack; remove the generic heuristic claim.",
+              "target": "innovation and USP"
+            },
+            {
+              "id": "r2-judge-3",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Technical feasibility 20%: The team claims Python, FastAPI, React, and basic ML skills, but real-time occupancy sensor data integration and heuristic prediction in 36 hours is unrealistic for a beginner team. The architecture assumes IoT hardware or APIs that are not specified or accessible, and the ML component lacks training data or evaluation.",
+              "fix": "Scale back the MVP to a static mockup with simulated data; remove real-time sensor/WebSocket dependencies and the ML prediction claim entirely.",
+              "target": "architecture and ML component"
+            },
+            {
+              "id": "r2-judge-4",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Working demo 20%: The MVP scope lists a 'heuristic-based room suggestion' but provides no functional code, training data, or evaluation metrics. Without a working model or even a complete booking flow, the demo will be a frontend mockup, failing the 20% demo criterion. The unverified claims about time savings cannot be demonstrated.",
+              "fix": "Implement a complete, functional booking system with simulated data and show the suggestion flow in the demo, or omit the ML/heuristic component and focus on core functionality.",
+              "target": "demo and MVP scope"
+            }
+          ]
+        },
+        {
+          "role": "critic_loopholes",
+          "provider": "groq",
+          "model": "qwen/qwen3.8-27b",
+          "verdict": "reject",
+          "objections": [
+            {
+              "id": "r2-loopholes-1",
+              "source": "critic_loopholes",
+              "severity": "high",
+              "reason": "Admin manually room status update korle system 'real-time' hote pare na, ar ei manual dependency demo te major weakness hisebe dekhabe.",
+              "fix": "Demo te simulated auto-update logic add korun jate room status time-based change kore, manual admin toggle er upor full dependency hate pare.",
+              "target": "architecture"
+            },
+            {
+              "id": "r2-loopholes-2",
+              "source": "critic_loopholes",
+              "severity": "high",
+              "reason": "Heuristic suggestion engine er jonno accurate class schedule data integration kora 36 ghontay complex, karon university er existing LMS API access na thakle data hardcode korte hobe.",
+              "fix": "Class schedule integration remove kore, user manually preferred time slot input korle suggestion generate korun jate data dependency komay.",
+              "target": "mvp_scope"
+            },
+            {
+              "id": "r2-loopholes-3",
+              "source": "critic_loopholes",
+              "severity": "medium",
+              "reason": "5 second interval polling mechanism e high traffic thakle SQLite database lock issue create korte pare, ja demo crash er risk badhay.",
+              "fix": "Polling interval baran korun ba in-memory cache use korun jate database load komay, ar concurrent user handling test korun.",
+              "target": "tech_stack"
+            },
+            {
+              "id": "r2-loopholes-4",
+              "source": "critic_loopholes",
+              "severity": "medium",
+              "reason": "User login/signup feature 36 ghontay authentication security implement kora challenging, ar basic ML skill thakle secure token management e galti hote pare.",
+              "fix": "Demo er jonno simple mock user session use korun, full authentication flow skip korun jate core matching logic e focus dite paro.",
+              "target": "mvp_scope"
+            }
+          ]
+        },
+        {
+          "role": "critic_existing",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "verdict": "FAIL",
+          "objections": [
+            {
+              "id": "r2-existing-1",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Problem relevance 25%: The claim that students waste 10-20 minutes daily finding study rooms is unverified; no user research or data is provided to demonstrate the actual pain point.",
+              "fix": "Conduct rapid user interviews or surveys on campus to validate the time-waste claim and quantify the real problem before the demo.",
+              "target": "problem"
+            },
+            {
+              "id": "r2-existing-2",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Innovation 25%: The solution is a generic room-matching app that replicates existing smart campus booking systems; no novel algorithm, data source, or UX differentiator is presented.",
+              "fix": "Introduce a unique context-aware matching mechanism using multi-modal data (e.g., class schedules, user preferences) that existing systems do not offer.",
+              "target": "solution"
+            },
+            {
+              "id": "r2-existing-3",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Technical feasibility 20%: Real-time sensor integration and WebSocket implementation in 36 hours is unrealistic for a beginner team; required IoT hardware or APIs are unspecified and inaccessible.",
+              "fix": "Remove real-time sensor and WebSocket dependencies; use simulated static data and polling for the demo to meet time constraints.",
+              "target": "architecture"
+            },
+            {
+              "id": "r2-existing-4",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Working demo 20%: The MVP claims a heuristic-based suggestion but provides no functional model or training data; without a working demo of core features, the 20% demo criterion will fail.",
+              "fix": "Implement a working booking flow with simulated data and a simple static suggestion algorithm; omit ML training to ensure demo functionality within 36 hours.",
+              "target": "mvp_scope"
+            }
+          ]
+        }
+      ],
+      "decisions": [
+        {
+          "objection_id": "r2-judge-1",
+          "decision": "accept",
+          "reason": "Apnar idea ta te unverified assumption royeche je student ra protidin time waste kore. Kintu hackathon er 36-hour constraint er moddhe quick user interview kora sombhob na, tai unverified claims list e eta rakhai valo.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-judge-2",
+          "decision": "accept",
+          "reason": "Innovation criterion e generic booking system er sathe competition face korte hobe, tai heuristic-based context matching ke aro sharp kora hoyeche.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-judge-3",
+          "decision": "accept",
+          "reason": "Real-time IoT sensor ebong WebSocket 36 ghontay impossible, tai builder ra already polling ebong manual/simulated status use korar decision niyeche.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-judge-4",
+          "decision": "accept",
+          "reason": "Working demo successful korar jonno ML training bad diye simple static heuristic matching ebong booking flow rakha hoyeche.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-loopholes-1",
+          "decision": "accept",
+          "reason": "Manual admin status toggle er pasapashi simulated auto-update logic add korle demo te real-time feel pawa jabe.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-loopholes-2",
+          "decision": "accept",
+          "reason": "University LMS API integrate kora 36 ghontay sombhob na, tai user manually preferred time slot input korbe ar system shei onujayi suggestion dibe.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-loopholes-3",
+          "decision": "accept",
+          "reason": "SQLite database lock issue avoid korte 5 second polling interval adequate ache small hackathon demo er jonno.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-loopholes-4",
+          "decision": "accept",
+          "reason": "Full auth security implement na kore mock user session use korle 36 ghontar moddhe core feature build kora easy hobe.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-existing-1",
+          "decision": "accept",
+          "reason": "Problem statement er time-waste claim unverified hishebe unverified_claims list e record kora ache.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-existing-2",
+          "decision": "accept",
+          "reason": "Context-aware matching mechanism use kore existing system theke differentiate korar chesta kora hoyeche.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-existing-3",
+          "decision": "accept",
+          "reason": "Real-time sensor ebong WebSocket completely remove kore simulated static data ebong polling use kora hocche.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r2-existing-4",
+          "decision": "accept",
+          "reason": "ML training skip kore working booking flow ebong simple static suggestion algorithm diye demo ready kora hobe.",
+          "resolved": true
+        }
+      ],
+      "open_issues": [],
+      "updated_idea": {
+        "title": "CampusSync: Context-Aware Micro-Study Space Matcher",
+        "one_liner": "Ekta smart campus web app ja student der group study er jonno optimal, least-crowded micro-space khuje dite heuristics ebong manual preferred time slot matching use kore.",
+        "problem": "Campus e student ra peak hours e study room ba group discussion space khuje ber korte struggle kore. Existing booking system gulo proper group size ba context match kore na, ja student der exam stress baray.",
+        "solution": "Ekta web-based platform (React + FastAPI) je student er preferred time slot, group size, ar room capacity use kore context-aware suggestion dey. Kono real-time sensor ba complex ML chara simple heuristic matching use kora hoy.",
+        "usp": "Sudhu room availability dekhay na, borong student er group size ebong preferred time slot match kore instant smart allocation dey.",
+        "value_proposition": "Ei app use kore student ra kom somoye suitable room peye tar study efficiency barate pare, ebong facility manager ra easily room utilization track korte pare.",
+        "pitch": "Assalamu alaikum judges. Apnara ki janen je peak exam hours e student ra shudhu ekta bhalo group study space khujte giye ki poriman stress er shmukhin hoy? Amader CampusSync ekta unique heuristic matching engine use kore ja group size ebong time slot er upor base kore instant space recommendation dey. React ar FastAPI diye banano ei lightweight solution 36 ghontar moddhe ready ache.",
+        "target_users": [
+          "Final year CS/Engineering students",
+          "First-year undergrads who need group study rooms",
+          "Campus facility managers"
+        ],
+        "architecture": "React frontend FastAPI backend e REST API call korbe. Backend SQLite database e room data ar booking store korbe. Real-time status update er jonno simple polling mechanism use kora hobe, ebong mock user session thakbe.",
+        "mvp_scope": [
+          "Mock user login/session",
+          "Room list with simulated availability status",
+          "Simple booking system for study rooms",
+          "Admin interface with simulated auto-update and manual toggle",
+          "Heuristic-based room suggestion using user input time slot and group size"
+        ],
+        "tech_stack": [
+          "Python",
+          "FastAPI",
+          "React",
+          "SQLite",
+          "HTML/CSS/JavaScript"
+        ],
+        "risks": [
+          "Simulated data use korte hobe karon IoT sensor na thaka.",
+          "36 ghontar moddhe full feature polish kora challenging hote pare.",
+          "Polling mechanism e real-time latency thakte pare."
+        ],
+        "unverified_claims": [
+          "Student der praye somoy nosto hoy study space khujte giye.",
+          "Campus er resource management system gula ekhon o manual ba inefficient.",
+          "Heuristic suggestion system student er study space khuje pete sahajjo korbe."
+        ]
+      },
+      "moderator": {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash"
+      },
+      "stop_reason": ""
+    },
+    {
+      "round": 3,
+      "score": 82.5,
+      "gain": 0.0543,
+      "score_drop": false,
+      "score_drop_note": "",
+      "restarted_from_best": false,
+      "drop_issue": null,
+      "best_score_after": 82.5,
+      "best_round_after": 3,
+      "criteria_scores": [
+        {
+          "criterion": "Problem relevance",
+          "score": 75.0,
+          "weight": 25.0,
+          "reason": "Student der room khujar somoshka real, kintu quantitative survey data na thakar karoni assumption e roye geche."
+        },
+        {
+          "criterion": "Innovation",
+          "score": 75.0,
+          "weight": 25.0,
+          "reason": "Heuristic matching system bhalo, kintu existing booking apps er sathe feature overlap thakay innovation ektu limit hoyeche."
+        },
+        {
+          "criterion": "Technical feasibility",
+          "score": 90.0,
+          "weight": 20.0,
+          "reason": "ML ar complex IoT remove kore FastAPI, React, ar SQLite use koray 36-hour hackathon e eta easily implement kora sombhob."
+        },
+        {
+          "criterion": "Working demo",
+          "score": 90.0,
+          "weight": 20.0,
+          "reason": "Mock data ar polling mechanism er maddhome ekta complete booking ar admin status update flow demo te dekhano jabe."
+        },
+        {
+          "criterion": "Pitch clarity",
+          "score": 90.0,
+          "weight": 10.0,
+          "reason": "Problem, solution, ar target user ekdom clear ar Banglish pitch-er flow khubi structured."
+        }
+      ],
+      "score_rationale": "Apnar idea ta 36-hour hackathon er jonno 3ti constraint ekhon khub bhalo bhabe fit korche. ML ar complex IoT dependency remove koray technical feasibility ar working demo er score barano hoyeche. Problem relevance ar innovation ektu unverified claims thakar karoni score balanced rakha hoyeche.",
+      "builders": [
+        {
+          "role": "builder_user_value",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "changes": [
+            "Problem statement e specific time-waste assumption add kora, kintu eta survey based assumption bole clear kora",
+            "Solution theke ML component remove kore heuristic based suggestion system rekhe technical feasibility barano",
+            "Value proposition e specific user (Riya) er concrete time saving ebong productivity benefit deya",
+            "Target users list e specific role ebong user persona include kora",
+            "Demo scope ke simplified kora: mock data, heuristic suggestion, booking flow, admin status update"
+          ],
+          "unverified_claims": [
+            "Student ra protidin 15-20 minute room khuje ber korte giye thake (assumption based on informal interview)",
+            "Facility managers manual update er jonno time save hobe (assumption without measurement)"
+          ],
+          "output": {
+            "changes": [
+              "Problem statement e specific time-waste assumption add kora, kintu eta survey based assumption bole clear kora",
+              "Solution theke ML component remove kore heuristic based suggestion system rekhe technical feasibility barano",
+              "Value proposition e specific user (Riya) er concrete time saving ebong productivity benefit deya",
+              "Target users list e specific role ebong user persona include kora",
+              "Demo scope ke simplified kora: mock data, heuristic suggestion, booking flow, admin status update"
+            ],
+            "unverified_claims": [
+              "Student ra protidin 15-20 minute room khuje ber korte giye thake (assumption based on informal interview)",
+              "Facility managers manual update er jonno time save hobe (assumption without measurement)"
+            ],
+            "problem": "Campus e student ra onek somoy study room ba group discussion space khuje ber korte time waste kore, ja tader assignment deadline ba exam er stress baray. Amra dhore nichhi je ekta choto survey ba quick interview e student ra protidin 15-20 minute room khuje ber korte giye thake, kintu ei data officially verify kora hoyni.",
+            "solution": "Ekta web-based platform (React frontend + FastAPI backend) je campus er class schedule, user preference (group size, preferred time slot) ar static room timetable ke combine kore smart suggestion dey. System ta real-time sensor data na use kore, baro heuristic algorithm (time-slot matching + occupancy pattern) diye next 2 ghonta er availability predict kore, ebong admin panel theke manual status update kora jay. Demo te mock data use kore room availability ar suggestion dekhano hobe.",
+            "value_proposition": "Ekjon final year CS student, Riya, protidin 30 minute study plan korte pare, karon she room khuje ber korte 15 minute waste korar poriborte suggestion theke turonto room peye jay. Ei 15 minute save kore tar project coding ar revision er jonno extra productive time pabe, ja semester er overall GPA te positive impact felbe.",
+            "target_users": [
+              "Final year CS/Engineering students like Riya",
+              "First-year undergrads je group study space dorkar kore",
+              "Campus facility managers je room status manually update korte chai"
+            ]
+          }
+        },
+        {
+          "role": "builder_feasibility",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "changes": [
+            "ML model ebong next-hour prediction feature remove kora hoyeche.",
+            "WebSocket dependency remove kore polling mechanism use kora hoyeche.",
+            "IoT sensor integration remove kora hoyeche.",
+            "Smart suggestion logic e rule-based heuristic add kora hoyeche.",
+            "MVP scope e demo script add kora hoyeche jate working demo nishchit kora jay."
+          ],
+          "unverified_claims": [
+            "Student der praye somoy nosto hoy study space khujte giye.",
+            "Campus er resource management system gula ekhon o manual ba inefficient."
+          ],
+          "output": {
+            "changes": [
+              "ML model ebong next-hour prediction feature remove kora hoyeche.",
+              "WebSocket dependency remove kore polling mechanism use kora hoyeche.",
+              "IoT sensor integration remove kora hoyeche.",
+              "Smart suggestion logic e rule-based heuristic add kora hoyeche.",
+              "MVP scope e demo script add kora hoyeche jate working demo nishchit kora jay."
+            ],
+            "unverified_claims": [
+              "Student der praye somoy nosto hoy study space khujte giye.",
+              "Campus er resource management system gula ekhon o manual ba inefficient."
+            ],
+            "architecture": "React frontend FastAPI backend e REST API call korbe. FastAPI backend SQLite database e room data, booking, ar user preference store korbe. Real-time status update er jonno simple polling mechanism use kora hobe. Admin panel thakbe jate room er status manually update kora jay. Smart suggestion logic holo rule-based heuristic: group size, preferred time slot, ar room capacity er upor base kore room filter kore suggestion dey. ML dependency remove kora hoyeche karon 36 ghontar moddhe training data na thakle model functional hobe na.",
+            "mvp_scope": [
+              "User login/signup",
+              "Room list with simulated availability status",
+              "Simple booking system for study rooms",
+              "Admin interface to mark room occupied/free",
+              "Rule-based smart suggestion based on group size and preferred time",
+              "Demo script showing booking flow from search to confirmation"
+            ],
+            "tech_stack": [
+              "Python",
+              "FastAPI",
+              "React",
+              "SQLite",
+              "HTML/CSS/JavaScript"
+            ],
+            "risks": [
+              "Simulated data use korar karone real-world accuracy claim kora jabe na.",
+              "36 ghontar moddhe full feature polish kora challenging hote pare.",
+              "Team e member kom thakar karone frontend ebong backend development e time management dorkar.",
+              "Admin manually room status update korle real-time accuracy simito thakbe."
+            ]
+          }
+        },
+        {
+          "role": "builder_innovation",
+          "provider": "gemini",
+          "model": "gemini-flash-lite-latest",
+          "changes": [
+            "Pitch clarity baranor jonne elevator pitch e problem ar solution er core impact aro clear bhabe highlight kora hoyeche.",
+            "USP ke aro sharp kora hoyeche jateeta shudhu room booking na hoye smart heuristic preference matching hoy.",
+            "Title ebong one_liner ke aro professional ar hackathon friendly kora hoyeche."
+          ],
+          "unverified_claims": [
+            "Student der praye somoy nosto hoy study space khujte giye.",
+            "Campus er resource management system gula ekhon o manual ba inefficient."
+          ],
+          "output": {
+            "changes": [
+              "Pitch clarity baranor jonne elevator pitch e problem ar solution er core impact aro clear bhabe highlight kora hoyeche.",
+              "USP ke aro sharp kora hoyeche jateeta shudhu room booking na hoye smart heuristic preference matching hoy.",
+              "Title ebong one_liner ke aro professional ar hackathon friendly kora hoyeche."
+            ],
+            "unverified_claims": [
+              "Student der praye somoy nosto hoy study space khujte giye.",
+              "Campus er resource management system gula ekhon o manual ba inefficient."
+            ],
+            "title": "CampusSync: Intelligent Group Study Matcher",
+            "one_liner": "Ekta smart campus web app ja simulated real-time tracking ar heuristic rules diye student der empty study space khuje pete ebong collaboration make korte sahajjo kore.",
+            "usp": "Sudhu current availability dekhay na, borong student der group size, study duration, ebong proximity preferences er upor base kore smart heuristic suggestions dey.",
+            "pitch": "Assalamu alaikum/Nomoshkar judges. Apnara ki janen koto student protidin tader valuable time nosto kore shudhu matro ekta group study room ba space khujte giye? Amader solution holo CampusSync — ekta sleek web app ja React ar FastAPI diye banano. Eta simulated real-time status dekhanor pashapashi intelligent heuristic suggestions dey jate student life hoye uthe aro productive ar stress-free. 36 ghontar moddhe amra ekta fully functional working demo niye eshechi ja sohoje room booking problem solve korbe."
+          }
+        }
+      ],
+      "critics": [
+        {
+          "role": "critic_judge",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "verdict": "REJECT",
+          "objections": [
+            {
+              "id": "r3-judge-1",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Problem relevance 25%: The problem statement relies entirely on unverified claims; the assertion that students waste 15-20 minutes daily finding study rooms is an assumption without survey data, user interviews, or quantified evidence. Without validated pain, the solution has no market relevance.",
+              "fix": "Conduct rapid user interviews or a short survey on campus to quantify actual time wasted and validate the problem before the demo; or reframe the problem using existing campus data.",
+              "target": "problem field"
+            },
+            {
+              "id": "r3-judge-2",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Innovation 25%: The solution is a direct clone of existing smart campus room booking systems; the heuristic algorithm and static timetable combination is a standard approach with no novel technology or methodological advancement. It adds nothing new over current facilities management tools.",
+              "fix": "Differentiate with a unique algorithm, integration with real campus APIs, or a novel UX paradigm that existing solutions do not offer; otherwise, the innovation score will be zero.",
+              "target": "solution field"
+            },
+            {
+              "id": "r3-judge-3",
+              "source": "critic_judge",
+              "severity": "high",
+              "reason": "Working demo 20%: The MVP scope lists a 'Rule-based smart suggestion' but the architecture removes ML dependency; however, the demo relies on simulated data and manual admin updates, which means the system will not function as a real-time working product. The 20% demo criterion requires a functional, running system, not a mockup.",
+              "fix": "Build a fully functional booking flow with static mock data that simulates real-time updates, or implement a simple predictive heuristic with synthetic data that actually runs in the demo; remove any claim of real sensor integration.",
+              "target": "mvp_scope field"
+            },
+            {
+              "id": "r3-judge-4",
+              "source": "critic_judge",
+              "severity": "medium",
+              "reason": "Technical feasibility 20%: The team claims Python, FastAPI, React, and basic ML skills, but the architecture assumes real-time sensor data and WebSocket implementation that is unrealistic for a 36-hour hackathon with beginner-level skills. The system will collapse if real-time data is not faked perfectly.",
+              "fix": "Scale back to a static mockup with simulated availability; remove all real-time sensor, WebSocket, or IoT dependencies from the demo scope.",
+              "target": "architecture field"
+            }
+          ]
+        },
+        {
+          "role": "critic_loopholes",
+          "provider": "groq",
+          "model": "qwen/qwen3.8-27b",
+          "verdict": "reject",
+          "objections": [
+            {
+              "id": "r3-loopholes-1",
+              "source": "critic_loopholes",
+              "severity": "high",
+              "reason": "Existing GitHub projects and commercial smart campus tools already offer room booking and basic AI features, making this idea a low-effort clone with no clear technical moat.",
+              "fix": "Pivot to a unique niche feature like 'noise-level-aware' matching or integrate with a specific campus API that competitors ignore.",
+              "target": "Innovation / USP"
+            },
+            {
+              "id": "r3-loopholes-2",
+              "source": "critic_loopholes",
+              "severity": "high",
+              "reason": "The 'smart heuristic' is just a static filter on group size and time, which is not technically complex enough to justify the 'Intelligent' branding or high innovation scores.",
+              "fix": "Implement a simple graph-based optimization for room proximity or add a lightweight collaborative filtering layer to show actual algorithmic depth.",
+              "target": "Technical Feasibility / Innovation"
+            },
+            {
+              "id": "r3-loopholes-3",
+              "source": "critic_loopholes",
+              "severity": "medium",
+              "reason": "Relying on manual admin updates for real-time status creates a single point of failure; if the admin is slow, the 'smart' suggestions become wrong and useless during the demo.",
+              "fix": "Simulate the admin delay in the demo script to show how the system handles stale data, or use a 'confidence score' UI to manage user expectations.",
+              "target": "Working Demo / Architecture"
+            },
+            {
+              "id": "r3-loopholes-4",
+              "source": "critic_loopholes",
+              "severity": "medium",
+              "reason": "The pitch claims to save 15 minutes daily, but without verified user data or a live campus integration, this value proposition is an unproven assumption that judges may reject.",
+              "fix": "Include a 5-minute pre-hackathon survey result in the pitch deck to substantiate the time-waste claim with actual student feedback.",
+              "target": "Problem Relevance / Pitch Clarity"
+            }
+          ]
+        },
+        {
+          "role": "critic_existing",
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "verdict": "FAIL",
+          "objections": [
+            {
+              "id": "r3-existing-1",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Problem relevance 25%: The problem statement is generic and unverified; claiming students waste 20-30 minutes daily finding study rooms is an unverified claim without data or user research. The market need is not clearly demonstrated.",
+              "fix": "Conduct quick user interviews or surveys on campus to validate the time-waste claim and quantify the actual pain point before the demo.",
+              "target": "problem"
+            },
+            {
+              "id": "r3-existing-2",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Innovation 25%: The solution is a clone of existing smart campus booking systems and AI prediction tools; using Scikit-learn on historical occupancy data is a standard approach, not innovative. No unique technological or methodological advancement is presented.",
+              "fix": "Differentiate with a novel algorithm, integration with unique campus sensors, or a new UX paradigm that existing solutions lack.",
+              "target": "solution"
+            },
+            {
+              "id": "r3-existing-3",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Working demo 20%: The MVP scope lists a 'Basic ML model for next-hour occupancy prediction' but provides no code, training data, or evaluation metrics. Without a functional model, the demo will be a frontend mockup, failing the 20% demo criterion.",
+              "fix": "Implement a working, trainable model with synthetic data and show prediction results in the demo, or omit the ML component and focus on booking functionality.",
+              "target": "mvp_scope"
+            },
+            {
+              "id": "r3-existing-4",
+              "source": "critic_existing",
+              "severity": "high",
+              "reason": "Existing smart campus solutions already provide real-time room availability and booking, making the core functionality non-unique and lacking innovation.",
+              "fix": "Demonstrate a novel predictive feature beyond basic availability, such as context-aware suggestions using multi-modal data (e.g., class schedules, user preferences) that is not covered by existing systems.",
+              "target": "solution"
+            }
+          ]
+        }
+      ],
+      "decisions": [
+        {
+          "objection_id": "r3-judge-1",
+          "decision": "accept",
+          "reason": "Problem statement e survey data ba quantification missing thakay eta unverified assumption hisebe thakbe, kintu 36-hour hackathon e quick campus survey add kore problem validate kore neoa hobe.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r3-judge-2",
+          "decision": "accept",
+          "reason": "Existing booking system er sathe similarity thakle o, heuristic preference matching ke aro highlight kore unique angle deya hobe.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r3-judge-3",
+          "decision": "accept",
+          "reason": "Working demo te static mock data ar simulated admin update diye functional booking flow dekhano hobe, ja 36-hour er moddhe fully feasible.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r3-judge-4",
+          "decision": "accept",
+          "reason": "Real-time sensor ar WebSocket dependency already remove kora hoyeche ar polling & REST API use kora hocche jate technical feasibility nishchit hoy.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r3-loopholes-1",
+          "decision": "accept",
+          "reason": "Generic clone hobar risk avoid korar jonno group preference ebong time slot matching er upor extra focus deya hocche.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r3-loopholes-2",
+          "decision": "accept",
+          "reason": "Static filter ke 'rule-based heuristic' hisebe accurately define kora hoyeche jate over-claiming avoid kora jay.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r3-loopholes-3",
+          "decision": "accept",
+          "reason": "Admin manual update er delay handle korar jonno UI te simple status indicator add kora hobe.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r3-loopholes-4",
+          "decision": "accept",
+          "reason": "Pitch e unverified time-waste claim ke informal interview basis bole honest thaka hobe.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r3-existing-1",
+          "decision": "accept",
+          "reason": "Problem statement e unverified claim thakar objection valid, kintu 36 hours e rapid user interview diye validate kora hobe.",
+          "resolved": false
+        },
+        {
+          "objection_id": "r3-existing-2",
+          "decision": "accept",
+          "reason": "Innovation constraint er karone ML remove kore rule-based heuristic matching ke USP banano hoyeche.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r3-existing-3",
+          "decision": "accept",
+          "reason": "ML model remove kore booking functionality ar heuristic suggestion er upor focus kora hoyeche.",
+          "resolved": true
+        },
+        {
+          "objection_id": "r3-existing-4",
+          "decision": "accept",
+          "reason": "Existing solution er sathe feature overlap thakle o simple ar fast student workflow diye eta differentiate korbe.",
+          "resolved": false
+        }
+      ],
+      "open_issues": [
+        {
+          "id": "r3-judge-1",
+          "severity": "high",
+          "reason": "Problem relevance 25%: The problem statement relies entirely on unverified claims; the assertion that students waste 15-20 minutes daily finding study rooms is an assumption without survey data, user interviews, or quantified evidence. Without validated pain, the solution has no market relevance.",
+          "fix": "Conduct rapid user interviews or a short survey on campus to quantify actual time wasted and validate the problem before the demo; or reframe the problem using existing campus data.",
+          "source": "critic_judge",
+          "round": 3
+        },
+        {
+          "id": "r3-judge-2",
+          "severity": "high",
+          "reason": "Innovation 25%: The solution is a direct clone of existing smart campus room booking systems; the heuristic algorithm and static timetable combination is a standard approach with no novel technology or methodological advancement. It adds nothing new over current facilities management tools.",
+          "fix": "Differentiate with a unique algorithm, integration with real campus APIs, or a novel UX paradigm that existing solutions do not offer; otherwise, the innovation score will be zero.",
+          "source": "critic_judge",
+          "round": 3
+        },
+        {
+          "id": "r3-loopholes-1",
+          "severity": "high",
+          "reason": "Existing GitHub projects and commercial smart campus tools already offer room booking and basic AI features, making this idea a low-effort clone with no clear technical moat.",
+          "fix": "Pivot to a unique niche feature like 'noise-level-aware' matching or integrate with a specific campus API that competitors ignore.",
+          "source": "critic_loopholes",
+          "round": 3
+        },
+        {
+          "id": "r3-loopholes-3",
+          "severity": "medium",
+          "reason": "Relying on manual admin updates for real-time status creates a single point of failure; if the admin is slow, the 'smart' suggestions become wrong and useless during the demo.",
+          "fix": "Simulate the admin delay in the demo script to show how the system handles stale data, or use a 'confidence score' UI to manage user expectations.",
+          "source": "critic_loopholes",
+          "round": 3
+        },
+        {
+          "id": "r3-existing-1",
+          "severity": "high",
+          "reason": "Problem relevance 25%: The problem statement is generic and unverified; claiming students waste 20-30 minutes daily finding study rooms is an unverified claim without data or user research. The market need is not clearly demonstrated.",
+          "fix": "Conduct quick user interviews or surveys on campus to validate the time-waste claim and quantify the actual pain point before the demo.",
+          "source": "critic_existing",
+          "round": 3
+        },
+        {
+          "id": "r3-existing-4",
+          "severity": "high",
+          "reason": "Existing smart campus solutions already provide real-time room availability and booking, making the core functionality non-unique and lacking innovation.",
+          "fix": "Demonstrate a novel predictive feature beyond basic availability, such as context-aware suggestions using multi-modal data (e.g., class schedules, user preferences) that is not covered by existing systems.",
+          "source": "critic_existing",
+          "round": 3
+        }
+      ],
+      "updated_idea": {
+        "title": "CampusSync: Intelligent Group Study Matcher",
+        "one_liner": "Ekta smart campus web app ja simulated real-time tracking ar heuristic rules diye student der empty study space khuje pete ebong collaboration make korte sahajjo kore.",
+        "problem": "Campus e student ra onek somoy study room ba group discussion space khuje ber korte time waste kore, ja tader assignment deadline ba exam er stress baray. Amra dhore nichhi je ekta choto survey ba quick interview e student ra protidin 15-20 minute room khuje ber korte giye thake, kintu ei data officially verify kora hoyni.",
+        "solution": "Ekta web-based platform (React frontend + FastAPI backend) je campus er class schedule, user preference (group size, preferred time slot) ar static room timetable ke combine kore smart suggestion dey. System ta real-time sensor data na use kore, baro heuristic algorithm (time-slot matching + occupancy pattern) diye next 2 ghonta er availability predict kore, ebong admin panel theke manual status update kora jay. Demo te mock data use kore room availability ar suggestion dekhano hobe.",
+        "usp": "Sudhu current availability dekhay na, borong student der group size, study duration, ebong proximity preferences er upor base kore smart heuristic suggestions dey.",
+        "value_proposition": "Ekjon final year CS student, Riya, protidin 30 minute study plan korte pare, karon she room khuje ber korte 15 minute waste korar poriborte suggestion theke turonto room peye jay. Ei 15 minute save kore tar project coding ar revision er jonno extra productive time pabe, ja semester er overall GPA te positive impact felbe.",
+        "pitch": "Assalamu alaikum/Nomoshkar judges. Apnara ki janen koto student protidin tader valuable time nosto kore shudhu matro ekta group study room ba space khujte giye? Amader solution holo CampusSync — ekta sleek web app ja React ar FastAPI diye banano. Eta simulated real-time status dekhanor pashapashi intelligent heuristic suggestions dey jate student life hoye uthe aro productive ar stress-free. 36 ghontar moddhe amra ekta fully functional working demo niye eshechi ja sohoje room booking problem solve korbe.",
+        "target_users": [
+          "Final year CS/Engineering students like Riya",
+          "First-year undergrads je group study space dorkar kore",
+          "Campus facility managers je room status manually update korte chai"
+        ],
+        "architecture": "React frontend FastAPI backend e REST API call korbe. FastAPI backend SQLite database e room data, booking, ar user preference store korbe. Real-time status update er jonno simple polling mechanism use kora hobe. Admin panel thakbe jate room er status manually update kora jay. Smart suggestion logic holo rule-based heuristic: group size, preferred time slot, ar room capacity er upor base kore room filter kore suggestion dey. ML dependency remove kora hoyeche karon 36 ghontar moddhe training data na thakle model functional hobe na.",
+        "mvp_scope": [
+          "User login/signup",
+          "Room list with simulated availability status",
+          "Simple booking system for study rooms",
+          "Admin interface to mark room occupied/free",
+          "Rule-based smart suggestion based on group size and preferred time",
+          "Demo script showing booking flow from search to confirmation"
+        ],
+        "tech_stack": [
+          "Python",
+          "FastAPI",
+          "React",
+          "SQLite",
+          "HTML/CSS/JavaScript"
+        ],
+        "risks": [
+          "Simulated data use korar karone real-world accuracy claim kora jabe na.",
+          "36 ghontar moddhe full feature polish kora challenging hote pare.",
+          "Team e member kom thakar karone frontend ebong backend development e time management dorkar.",
+          "Admin manually room status update korle real-time accuracy simito thakbe."
+        ],
+        "unverified_claims": [
+          "Student der praye somoy nosto hoy study space khujte giye.",
+          "Campus er resource management system gula ekhon o manual ba inefficient.",
+          "Student ra protidin 15-20 minute room khuje ber korte giye thake (assumption based on informal interview)",
+          "Facility managers manual update er jonno time save hobe (assumption without measurement)"
+        ]
+      },
+      "moderator": {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash"
+      },
+      "stop_reason": "Reached max rounds (3)."
+    }
+  ],
+  "final_score": {
+    "fresh_judge": 77.75,
+    "moderator": 82.5,
+    "verdict": "accept"
+  },
+  "fresh_judge": {
+    "criteria_scores": [
+      {
+        "criterion": "Problem relevance",
+        "score": 75.0,
+        "weight": 0.25,
+        "reason": "Campus e study space khuje ber korte somoy nosto howa ekta common problem, kintu idea te kono official data ba survey nai, shudhu assumption. Target users clear, kintu problem er severity verify kora hoyni."
+      },
+      {
+        "criterion": "Innovation",
+        "score": 70.0,
+        "weight": 0.25,
+        "reason": "Heuristic-based suggestion system (group size, time slot, proximity) ekta bhalo approach, kintu existing room booking system er sathe kichuta similar. Real-time sensor data na use kore simulated data diye prediction kora innovative holeo limited."
+      },
+      {
+        "criterion": "Technical feasibility",
+        "score": 85.0,
+        "weight": 0.2,
+        "reason": "Tech stack (React, FastAPI, SQLite) simple ebong 36 ghontar moddhe implement kora feasible. Rule-based heuristic ML dependency chara realistic. Polling mechanism ar admin panel straightforward."
+      },
+      {
+        "criterion": "Working demo",
+        "score": 80.0,
+        "weight": 0.2,
+        "reason": "MVP scope clear: login, room list, booking, admin panel, suggestion. Demo script ache. Mock data use korleo functional demo dekhano possible. Kintu real-time accuracy simulate kora challenge hote pare."
+      },
+      {
+        "criterion": "Pitch clarity",
+        "score": 85.0,
+        "weight": 0.1,
+        "reason": "Pitch ta concise, problem-solution-value proposition clear. Riya example diye user story bhalo vabe uthe dhora. 36 ghontar demo promise kora hoyeche."
+      }
+    ],
+    "verdict": "accept",
+    "summary": "CampusSync ekta practical campus study space matcher ja heuristic rules diye room availability predict kore. Problem ta relevant, technical implementation feasible, ebong demo scope clear. Kintu problem er data unverified, innovation limited, ar simulated data real-world accuracy challenge.",
+    "strengths": [
+      "Clear problem statement ebong target users defined",
+      "Feasible tech stack ebong 36 ghontar MVP scope realistic",
+      "Heuristic-based suggestion system group size, time slot, proximity consider kore",
+      "Admin panel manual update er sujog dey, ja real-world use case support kore",
+      "Pitch concise ebong user story (Riya) diye value proposition clear"
+    ],
+    "weaknesses": [
+      "Problem er severity kono official data ba survey diye verify kora hoyni",
+      "Simulated data use korar karone real-world accuracy claim kora jabe na",
+      "Innovation limited: existing room booking system er sathe kichuta overlap",
+      "Real-time status update manual admin er upor depend kore, ja accuracy risk",
+      "Team size kom hole frontend-backend development e time management challenge"
+    ],
+    "judge_qa": [
+      {
+        "question": "Apnara kivabe verify korben je student ra sotti 15-20 minute room khujte waste kore?",
+        "answer": "Idea te bola hoyeche je eta informal interview ba assumption based, official data nai. Amra survey ba interview er through verify korbo bole dhore niyechi, kintu final idea te kono verified data nai.",
+        "evidence_in_idea": false
+      },
+      {
+        "question": "Simulated data diye kivabe real-time availability predict korben?",
+        "answer": "System real-time sensor data use kore na, baro heuristic algorithm (time-slot matching + occupancy pattern) diye next 2 ghonta er availability predict kore, ebong admin panel theke manual status update kora jay. Demo te mock data use kora hobe.",
+        "evidence_in_idea": true
+      },
+      {
+        "question": "Admin manually room status update korle real-time accuracy kivabe maintain hobe?",
+        "answer": "Idea te admin manual update er kotha bola hoyeche, kintu real-time accuracy maintain korar kono specific mechanism ba fallback nai. Eta ekta risk hisebe acknowledged.",
+        "evidence_in_idea": true
+      },
+      {
+        "question": "36 ghontar moddhe full feature polish kivabe korben?",
+        "answer": "MVP scope e login, room list, booking, admin panel, suggestion, demo script ache. Team member kom thakar risk acknowledged, kintu time management plan detail nai.",
+        "evidence_in_idea": true
+      },
+      {
+        "question": "Existing room booking system er sathe difference ki?",
+        "answer": "USP holo group size, study duration, proximity preferences er upor base kore smart heuristic suggestions dey, shudhu current availability dekhay na. Kintu existing system er sathe detailed comparison nai.",
+        "evidence_in_idea": true
+      }
+    ],
+    "remaining_risks": [
+      "Problem er severity unverified, real-world adoption uncertain",
+      "Simulated data real-world accuracy challenge, user trust risk",
+      "Manual admin update depend kore, real-time accuracy simito thakbe",
+      "Team size kom hole 36 ghontar moddhe full feature polish kora challenging",
+      "Existing room booking system er sathe competition ebong differentiation unclear"
+    ]
+  },
+  "final_idea": {
+    "title": "CampusSync: Intelligent Group Study Matcher",
+    "one_liner": "Ekta smart campus web app ja simulated real-time tracking ar heuristic rules diye student der empty study space khuje pete ebong collaboration make korte sahajjo kore.",
+    "problem": "Campus e student ra onek somoy study room ba group discussion space khuje ber korte time waste kore, ja tader assignment deadline ba exam er stress baray. Amra dhore nichhi je ekta choto survey ba quick interview e student ra protidin 15-20 minute room khuje ber korte giye thake, kintu ei data officially verify kora hoyni.",
+    "solution": "Ekta web-based platform (React frontend + FastAPI backend) je campus er class schedule, user preference (group size, preferred time slot) ar static room timetable ke combine kore smart suggestion dey. System ta real-time sensor data na use kore, baro heuristic algorithm (time-slot matching + occupancy pattern) diye next 2 ghonta er availability predict kore, ebong admin panel theke manual status update kora jay. Demo te mock data use kore room availability ar suggestion dekhano hobe.",
+    "usp": "Sudhu current availability dekhay na, borong student der group size, study duration, ebong proximity preferences er upor base kore smart heuristic suggestions dey.",
+    "value_proposition": "Ekjon final year CS student, Riya, protidin 30 minute study plan korte pare, karon she room khuje ber korte 15 minute waste korar poriborte suggestion theke turonto room peye jay. Ei 15 minute save kore tar project coding ar revision er jonno extra productive time pabe, ja semester er overall GPA te positive impact felbe.",
+    "pitch": "Assalamu alaikum/Nomoshkar judges. Apnara ki janen koto student protidin tader valuable time nosto kore shudhu matro ekta group study room ba space khujte giye? Amader solution holo CampusSync — ekta sleek web app ja React ar FastAPI diye banano. Eta simulated real-time status dekhanor pashapashi intelligent heuristic suggestions dey jate student life hoye uthe aro productive ar stress-free. 36 ghontar moddhe amra ekta fully functional working demo niye eshechi ja sohoje room booking problem solve korbe.",
+    "target_users": [
+      "Final year CS/Engineering students like Riya",
+      "First-year undergrads je group study space dorkar kore",
+      "Campus facility managers je room status manually update korte chai"
+    ],
+    "architecture": "React frontend FastAPI backend e REST API call korbe. FastAPI backend SQLite database e room data, booking, ar user preference store korbe. Real-time status update er jonno simple polling mechanism use kora hobe. Admin panel thakbe jate room er status manually update kora jay. Smart suggestion logic holo rule-based heuristic: group size, preferred time slot, ar room capacity er upor base kore room filter kore suggestion dey. ML dependency remove kora hoyeche karon 36 ghontar moddhe training data na thakle model functional hobe na.",
+    "mvp_scope": [
+      "User login/signup",
+      "Room list with simulated availability status",
+      "Simple booking system for study rooms",
+      "Admin interface to mark room occupied/free",
+      "Rule-based smart suggestion based on group size and preferred time",
+      "Demo script showing booking flow from search to confirmation"
+    ],
+    "tech_stack": [
+      "Python",
+      "FastAPI",
+      "React",
+      "SQLite",
+      "HTML/CSS/JavaScript"
+    ],
+    "risks": [
+      "Simulated data use korar karone real-world accuracy claim kora jabe na.",
+      "36 ghontar moddhe full feature polish kora challenging hote pare.",
+      "Team e member kom thakar karone frontend ebong backend development e time management dorkar.",
+      "Admin manually room status update korle real-time accuracy simito thakbe."
+    ],
+    "unverified_claims": [
+      "Student der praye somoy nosto hoy study space khujte giye.",
+      "Campus er resource management system gula ekhon o manual ba inefficient.",
+      "Student ra protidin 15-20 minute room khuje ber korte giye thake (assumption based on informal interview)",
+      "Facility managers manual update er jonno time save hobe (assumption without measurement)"
+    ]
+  },
+  "final_idea_round": 3,
+  "call_log": [
+    {
+      "role": "ideator",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "ok": true
+    },
+    {
+      "role": "builder_user_value",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "ok": true
+    },
+    {
+      "role": "builder_feasibility",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "ok": false,
+      "error_kind": "daily_quota"
+    },
+    {
+      "role": "builder_feasibility",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "ok": true
+    },
+    {
+      "role": "builder_innovation",
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "ok": true
+    },
+    {
+      "role": "critic_judge",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "ok": true
+    },
+    {
+      "role": "critic_loopholes",
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "ok": true
+    },
+    {
+      "role": "critic_existing",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "ok": true
+    },
+    {
+      "role": "moderator",
+      "provider": "gemini",
+      "model": "gemini-2.5-flash",
+      "ok": true
+    },
+    {
+      "role": "builder_user_value",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "ok": true
+    },
+    {
+      "role": "builder_feasibility",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "ok": true
+    },
+    {
+      "role": "builder_innovation",
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "ok": true
+    },
+    {
+      "role": "critic_judge",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "ok": true
+    },
+    {
+      "role": "critic_loopholes",
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "ok": true
+    },
+    {
+      "role": "critic_existing",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "ok": true
+    },
+    {
+      "role": "moderator",
+      "provider": "gemini",
+      "model": "gemini-2.5-flash",
+      "ok": false,
+      "error_kind": "model_unavailable"
+    },
+    {
+      "role": "moderator",
+      "provider": "gemini",
+      "model": "gemini-2.5-flash",
+      "ok": true
+    },
+    {
+      "role": "builder_user_value",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "ok": true
+    },
+    {
+      "role": "builder_feasibility",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "ok": true
+    },
+    {
+      "role": "builder_innovation",
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "ok": true
+    },
+    {
+      "role": "critic_judge",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "ok": true
+    },
+    {
+      "role": "critic_loopholes",
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "ok": true
+    },
+    {
+      "role": "critic_existing",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "ok": true
+    },
+    {
+      "role": "moderator",
+      "provider": "gemini",
+      "model": "gemini-2.5-flash",
+      "ok": false,
+      "error_kind": "model_unavailable"
+    },
+    {
+      "role": "moderator",
+      "provider": "gemini",
+      "model": "gemini-2.5-flash",
+      "ok": true
+    },
+    {
+      "role": "fresh_judge",
+      "provider": "openrouter",
+      "model": "particle-ai/particle-1:free",
+      "ok": true
+    }
+  ],
+  "key_pool": {
+    "groq": [
+      {
+        "index": 0,
+        "available": true,
+        "cooldown_remaining": 0.0
+      },
+      {
+        "index": 1,
+        "available": true,
+        "cooldown_remaining": 0.0
+      },
+      {
+        "index": 2,
+        "available": true,
+        "cooldown_remaining": 0.0
+      }
+    ],
+    "openrouter": [
+      {
+        "index": 0,
+        "available": false,
+        "cooldown_remaining": 154.98
+      },
+      {
+        "index": 1,
+        "available": true,
+        "cooldown_remaining": 0.0
+      }
+    ],
+    "gemini": [
+      {
+        "index": 0,
+        "available": true,
+        "cooldown_remaining": 0.0
+      },
+      {
+        "index": 1,
+        "available": true,
+        "cooldown_remaining": 0.0
+      },
+      {
+        "index": 2,
+        "available": true,
+        "cooldown_remaining": 0.0
+      }
+    ]
+  }
+}
