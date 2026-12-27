@@ -188,6 +188,18 @@ def allowed_claims(inp: RunInput, scout: ScoutResult | None = None) -> set[tuple
     return allowed
 
 
+def criteria_weight_percent_claims(inp: RunInput) -> set[tuple[str, str]]:
+    """Percent forms of criteria weights (e.g. 'Problem relevance 30%')."""
+    return {(number, "%") for number, _unit in extract_numeric_claims(inp.criteria)}
+
+
+def objection_allowed_claims(
+    inp: RunInput, scout: ScoutResult | None = None
+) -> set[tuple[str, str]]:
+    """Claims allowed in critic objections: grounded claims plus criteria weights as %."""
+    return allowed_claims(inp, scout) | criteria_weight_percent_claims(inp)
+
+
 def unsupported_numbers(text: str, allowed: set[tuple[str, str]]) -> list[str]:
     """Return display strings for numeric claims not supported by allowed claims."""
     allowed_numbers_only = {number for number, _unit in allowed}
@@ -417,16 +429,67 @@ def extract_quoted_spans(text: str) -> list[str]:
     return spans
 
 
+_PARAPHRASE_MIN_COVERAGE = 0.8
+_PARAPHRASE_WINDOW_SLACK = 4
+
+
+def _span_numbers_grounded(span: str, haystack_claims: set[tuple[str, str]]) -> bool:
+    haystack_numbers = {number for number, _unit in haystack_claims}
+    for number, unit in extract_numeric_claims(span):
+        if (number, unit) in haystack_claims:
+            continue
+        if unit == "plain" and number in haystack_numbers:
+            continue
+        return False
+    return True
+
+
+def _stem_token(token: str) -> str:
+    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+        return token[:-1]
+    return token
+
+
+def _is_paraphrase_quote(span: str, haystack: str, haystack_claims: set[tuple[str, str]]) -> bool:
+    """Accept a quoted span whose tokens appear close together in the haystack.
+
+    Numeric claims in the span must still be grounded in the haystack, so stale
+    quoted claims (e.g. 'dispute reduction 70%') remain rejected.
+    """
+    if not _span_numbers_grounded(span, haystack_claims):
+        return False
+    span_tokens = {_stem_token(token) for token in normalize_text(span).split()}
+    if len(span_tokens) < 2:
+        return False
+    hay_tokens = [_stem_token(token) for token in haystack.split()]
+    window_size = len(span_tokens) + _PARAPHRASE_WINDOW_SLACK
+    if len(hay_tokens) < len(span_tokens):
+        return False
+    for start in range(0, len(hay_tokens) - len(span_tokens) + 1):
+        window = set(hay_tokens[start : start + window_size])
+        coverage = len(span_tokens & window) / len(span_tokens)
+        if coverage >= _PARAPHRASE_MIN_COVERAGE:
+            return True
+    return False
+
+
 def absent_quote(text: str, idea: Idea, extra_text: str = "") -> str:
     """Return the first quoted span not present in the current idea or provided context.
 
-    extra_text should contain Scout findings and rules/criteria context (not the
-    original user idea), so stale claims removed from the current idea are rejected.
+    Exact (normalized) matches are preferred; close paraphrases whose tokens appear
+    together in the idea/context are also accepted. extra_text should contain Scout
+    findings and rules/criteria context (not the original user idea), so stale claims
+    removed from the current idea are rejected.
     """
     haystack = normalize_text(idea_text(idea) + "\n" + str(extra_text or ""))
+    haystack_claims = set(extract_numeric_claims(haystack))
     for span in extract_quoted_spans(text):
-        if normalize_text(span) not in haystack:
-            return span
+        normalized = normalize_text(span)
+        if normalized in haystack:
+            continue
+        if _is_paraphrase_quote(span, haystack, haystack_claims):
+            continue
+        return span
     return ""
 
 
@@ -436,12 +499,18 @@ def objection_rejection_reason(
     allowed: set[tuple[str, str]],
     extra_text: str = "",
 ) -> str:
-    """Return why an objection must be rejected, or '' when it is acceptable."""
-    combined = " ".join([objection.reason, objection.fix, objection.target])
-    quote = absent_quote(combined, idea, extra_text)
+    """Return why an objection must be rejected, or '' when it is acceptable.
+
+    Quotes are checked across reason/fix/target; unsupported numbers are checked only
+    in reason and target so fix suggestions may mention concrete numbers.
+    """
+    quoted_text = " ".join([objection.reason, objection.fix, objection.target])
+    quote = absent_quote(quoted_text, idea, extra_text)
     if quote:
         return f"quotes text absent from current idea: '{quote}'"
-    bad_numbers = unsupported_numbers(combined, allowed)
+    bad_numbers = unsupported_numbers(
+        " ".join([objection.reason, objection.target]), allowed
+    )
     if bad_numbers:
         return (
             "mentions unsupported number(s) not in user input or cited sources: "

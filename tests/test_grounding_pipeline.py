@@ -147,6 +147,87 @@ def test_critics_reject_absent_quotes_unsupported_numbers_and_duplicates(tmp_pat
     assert "quotes text absent from current idea" in debate
 
 
+def test_critic_filter_keeps_paraphrases_and_criteria_percent_but_drops_stale_claims(tmp_path):
+    class RelaxedFilterArena(FakeArena):
+        def __call__(self, **kwargs):
+            resp = super().__call__(**kwargs)
+            model = kwargs["model"]
+            system = kwargs["messages"][0]["content"]
+            if "builder-user-m" in model and self.counts["builder_user_value"] == 1:
+                data = json.loads(resp["choices"][0]["message"]["content"])
+                data["problem"] = (
+                    "Garage owners and drivers use a paper khata for daily rent and payment records."
+                )
+                data["solution"] = "A web dashboard designed for low-end phones with Bangla labels."
+                return ok_json(data)
+            if "harsh rejecting judge" in system and self.counts["critic_judge"] == 1:
+                data = json.loads(resp["choices"][0]["message"]["content"])
+                data["objections"] = [
+                    {
+                        "severity": "high",
+                        "reason": "The 'daily rent record' lacks a concrete garage workflow.",
+                        "fix": "Add the daily workflow.",
+                        "target": "problem",
+                    },
+                    {
+                        "severity": "high",
+                        "reason": "Problem relevance 30% is weak; the problem statement is generic.",
+                        "fix": "Add one concrete garage dispute scenario.",
+                        "target": "problem",
+                    },
+                    {
+                        "severity": "medium",
+                        "reason": "The pitch is generic and does not show a demo.",
+                        "fix": "Record a 2-minute video of the daily rent entry flow.",
+                        "target": "pitch",
+                    },
+                    {
+                        "severity": "high",
+                        "reason": "The idea claims 'dispute reduction 70%' without proof.",
+                        "fix": "Remove the figure.",
+                        "target": "problem",
+                    },
+                    {
+                        "severity": "high",
+                        "reason": "Adoption must reach 70% to be viable.",
+                        "fix": "Validate demand.",
+                        "target": "problem",
+                    },
+                ]
+                return ok_json(data)
+            return resp
+
+    inp = RunInput(
+        idea="A ledger for rickshaw garages and drivers",
+        theme="Tech for the informal economy in Bangladesh",
+        rules="3-member student team, working prototype required, must be usable on low-end phones",
+        criteria="problem relevance 30, innovation 20, feasibility 25, impact 15, presentation 10",
+        skills="Python, web, basic ML, ESP32",
+        time_budget="2 weeks",
+        lang="banglish",
+    )
+    arena = RelaxedFilterArena(scores=[75.0], judge_scores=[75.0])
+    cfg = make_router_config(max_rounds=1)
+    result, _ = _run(tmp_path, arena, inp=inp, cfg=cfg)
+    scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
+    r1 = scores["rounds"][0]
+
+    judge = r1["critics"][0]
+    assert [o["id"] for o in judge["objections"]] == ["r1-judge-1", "r1-judge-2", "r1-judge-3"]
+    reasons = [o["rejection_reason"] for o in judge["rejected_objections"]]
+    assert len(reasons) == 2
+    assert "quotes text absent" in reasons[0] and "dispute reduction 70%" in reasons[0]
+    assert "unsupported number" in reasons[1] and "70%" in reasons[1]
+    assert len(r1["filtered_objections"]) == 2
+
+    mod_prompt = _joined(_calls(arena, "moderator")[0])
+    assert "daily rent record" in mod_prompt
+    assert "Problem relevance 30%" in mod_prompt
+    assert "2-minute video" in mod_prompt
+    assert "dispute reduction 70%" not in mod_prompt
+    assert "Adoption must reach 70%" not in mod_prompt
+
+
 def test_unsupported_moderator_numbers_are_removed_penalized_and_not_best(tmp_path):
     class NumberArena(FakeArena):
         def __call__(self, **kwargs):

@@ -44,6 +44,7 @@ from .validation import (
     dedupe_removed_claims,
     detect_contradictions,
     is_near_duplicate,
+    objection_allowed_claims,
     objection_rejection_reason,
     sanitize_idea,
     sanitize_judge_output,
@@ -293,6 +294,7 @@ def run_pipeline(
         warn(f"Scout skipped: {scout.skipped_reason}")
 
     allowed_nums = allowed_claims(inp, scout)
+    objection_nums = objection_allowed_claims(inp, scout)
     quote_context_parts = [inp.theme, inp.rules, inp.criteria, inp.skills, inp.time_budget]
     if scout.used:
         for item in scout.results:
@@ -400,7 +402,7 @@ def run_pipeline(
             rejected_objs: list[dict[str, Any]] = []
             for idx, obj in enumerate(out.objections, 1):
                 rejection = objection_rejection_reason(
-                    obj, candidate, allowed_nums, quote_context
+                    obj, candidate, objection_nums, quote_context
                 )
                 if not rejection:
                     duplicate_of = next(

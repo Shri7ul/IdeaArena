@@ -12,6 +12,7 @@ from ideaarena.validation import (
     allowed_claims,
     detect_contradictions,
     is_near_duplicate,
+    objection_allowed_claims,
     objection_rejection_reason,
     sanitize_idea,
     sanitize_judge_output,
@@ -141,6 +142,102 @@ def test_absent_quoted_text_and_unsupported_numbers_reject_objections():
     assert objection_rejection_reason(
         scout_quote, idea, allowed, extra_text="Scout result 'Millions of Shopkeepers Using TallyKhata'"
     ) == ""
+
+
+def test_objections_allow_criteria_percent_and_fix_numbers_but_ban_reason_numbers():
+    inp = _demo_input()
+    allowed = objection_allowed_claims(inp)
+    idea = Idea(
+        title="RickshawBaki Ledger",
+        problem="Garage owners and drivers use a paper khata for daily rent and payment records.",
+        solution="A Bangla low-end phone web ledger.",
+    )
+
+    criteria_weight = Objection(
+        severity="high",
+        reason="Problem relevance 30% is weak; the problem statement is generic.",
+        fix="Add one concrete dispute scenario from a garage.",
+        target="problem",
+    )
+    assert objection_rejection_reason(criteria_weight, idea, allowed) == ""
+
+    fix_number = Objection(
+        severity="medium",
+        reason="The pitch is generic and does not show a demo.",
+        fix="Record a 2-minute video of the daily rent entry flow.",
+        target="pitch",
+    )
+    assert objection_rejection_reason(fix_number, idea, allowed) == ""
+
+    reason_number = Objection(
+        severity="high",
+        reason="Adoption must reach 70% for the idea to be viable.",
+        fix="Validate demand.",
+        target="problem",
+    )
+    assert "unsupported number" in objection_rejection_reason(reason_number, idea, allowed)
+
+    target_number = Objection(
+        severity="medium",
+        reason="The workflow is unclear.",
+        fix="Add steps.",
+        target="problem 70%",
+    )
+    assert "unsupported number" in objection_rejection_reason(target_number, idea, allowed)
+
+    # Criteria percentages are allowed only for objections, not for generated idea text.
+    assert unsupported_numbers("Problem relevance 30% is weak.", allowed_claims(inp)) == ["30%"]
+
+
+def test_quote_matching_accepts_close_paraphrases_but_rejects_stale_claims():
+    inp = _demo_input()
+    allowed = objection_allowed_claims(inp)
+    idea = Idea(
+        title="RickshawBaki Ledger",
+        problem="Garage owners and drivers use a paper khata for daily rent and payment records.",
+        solution="A web dashboard designed for low-end phones with Bangla labels.",
+        usp="Lightweight design for low-end phones.",
+    )
+
+    paraphrase_problem = Objection(
+        severity="medium",
+        reason="The 'daily rent record' is not tied to a concrete garage workflow.",
+        fix="Describe the daily entry flow.",
+        target="problem",
+    )
+    assert objection_rejection_reason(paraphrase_problem, idea, allowed) == ""
+
+    paraphrase_usp = Objection(
+        severity="medium",
+        reason="'lightweight low-end phone' does not differentiate the idea from TallyKhata.",
+        fix="Name the unique mechanism.",
+        target="usp",
+    )
+    assert objection_rejection_reason(paraphrase_usp, idea, allowed) == ""
+
+    stale_claim = Objection(
+        severity="high",
+        reason="The idea claims 'dispute reduction 70%' without proof.",
+        fix="Remove the figure.",
+        target="problem",
+    )
+    assert "quotes text absent" in objection_rejection_reason(stale_claim, idea, allowed)
+
+    stale_text = Objection(
+        severity="high",
+        reason="The idea relies on 'blockchain smart contract escrow' for trust.",
+        fix="Explain the mechanism.",
+        target="solution",
+    )
+    assert "quotes text absent" in objection_rejection_reason(stale_text, idea, allowed)
+
+    stale_short = Objection(
+        severity="medium",
+        reason="The idea says there is 'no reliable system' today.",
+        fix="Name the current process.",
+        target="problem",
+    )
+    assert "quotes text absent" in objection_rejection_reason(stale_short, idea, allowed)
 
 
 def test_near_duplicate_detection_catches_repeated_but_not_distinct_objections():
