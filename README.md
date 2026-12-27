@@ -3,11 +3,14 @@
 A small CLI where multiple LLMs debate a hackathon idea and refine it to survive the preliminary round.
 
 - **Builders (3)** improve user value, technical feasibility, and innovation/pitch.
-- **Critics (3)** attack it as a harsh rejecting judge, a technical-loophole skeptic, and a "this already exists" reviewer.
+- **Critics (3)** attack the current merged idea as a harsh rejecting judge, a technical-loophole skeptic, and a "this already exists" reviewer. They see only the current idea and context, never previous objections/history. Objections quoting absent text, mentioning unsupported numbers, or duplicating another objection (same or earlier round) are rejected before the moderator sees them.
 - **A moderator** rules on every objection, updates the idea, and scores it against your judging criteria.
+- **Numeric grounding is enforced in code**: generated text may only use numbers from user input or cited Scout results, with unit awareness (e.g. a criteria weight `30` does not authorize `30 minutes`). Unsupported numeric claims are removed from the merged idea and the round is penalized (`-5` per removed claim, capped at `-20`).
+- **Contradiction checks** flag merged ideas that conflict with rules/users (e.g. shared record on localStorage without auth/server sync, English-only UI for Bangla/low-literacy users, extra hardware vs low-end phones) and add high-severity open issues (`-5` per contradiction, capped at `-15`).
 - The loop runs up to 3 rounds, keeps the best-scoring idea version across rounds, and stops early when the score gain is under 5%.
+- **Every round's idea is scored by the same independent judge** (the `fresh_judge` role/model, pinned after its first success) after unsupported claims are removed. Best-version selection and convergence use this independent score; the moderator's self-score is recorded only for comparison.
 - A score drop is **not** treated as convergence: the next round restarts from the best version and gets a high-severity issue explaining what caused the drop.
-- A **fresh judge** sees only the best-scoring final idea and criteria (no debate history) and returns a score, verdict, judge Q&A, and remaining risks.
+- The best round's **fresh judge** output supplies the final score, verdict, judge Q&A, and remaining risks. Each Q&A answer must be defensible and include a concrete `evidence_to_collect` list, not just "no proof".
 - Optional **Scout** uses Tavily to search for existing solutions (skipped with a warning if `TAVILY_KEYS` is not set).
 - **OpenRouter is free-only**: only models ending in `:free` with zero prompt and completion price are allowed. If `config.yaml` resolves an OpenRouter role to a paid model, the run fails loudly instead of spending money.
 
@@ -88,11 +91,13 @@ python main.py --idea-file idea.txt --theme "EdTech" --criteria "Impact, Novelty
    - **OpenRouter free models**: requests pass `reasoning.enabled=false` so reasoning models don't burn the whole token budget on hidden reasoning; models that require reasoning are skipped via fallback.
 3. **Scout** — optional Tavily search for existing solutions; skipped with a warning if `TAVILY_KEYS` is empty or the search fails.
 4. **Builders** — user value, technical feasibility, innovation & pitch. Each returns only its slice; the slices are merged into a candidate idea. Each sees only the current idea, open issues, context, and scout results.
-5. **Critics** — harsh rejecting judge, technical loopholes, "this already exists". Every objection includes `severity` (high/medium/low), `reason`, `fix`, and `target`.
-6. **Moderator** — accepts or rejects every objection with a reason, marks whether the updated idea already resolves accepted objections, outputs the updated idea, and scores each criterion (0-100, weighted).
-7. **Loop** — repeats steps 4-6 for at most 3 rounds. Next round receives only the current idea and open issues (accepted but unresolved objections), never the full debate history. Stops early when the non-negative weighted score gain vs the previous best is below 5% (`limits.stop_gain_threshold`). If the score drops, that round is not convergence: the next round restarts from the best-scoring version and receives an extra `rN-score-drop` issue listing the criteria that dropped and the moderator rationale.
-8. **Fresh judge** — receives only the best-scoring final idea and judging criteria. Returns per-criterion scores, verdict, summary, strengths/weaknesses, judge Q&A (answers with `evidence_in_idea=false` are flagged in `final.md`), and remaining risks.
-9. **No invented facts** — prompts forbid fabricated facts, statistics, market sizes, competitor names, and citations. Unverified claims are kept in `unverified_claims` and listed in `final.md`; suspected competitor risk is framed as unverified when Scout is skipped.
+5. **Critics** — harsh rejecting judge, technical loopholes, "this already exists". Each sees only the current merged candidate and context. Every objection includes `severity` (high/medium/low), `reason`, `fix`, and `target`; objections quoting absent text, using unsupported numbers, or near-duplicating another objection are filtered and recorded as `rejected_objections`.
+6. **Moderator** — accepts or rejects every kept objection with a reason, marks whether the updated idea already resolves accepted objections, outputs the updated idea, and scores each criterion (0-100, weighted). Its text and idea are sanitized of unsupported numeric claims; removed claims are recorded and penalized.
+7. **Grounding + contradictions** — the merged idea is sanitized of unsupported numeric claims, checked for contradictions with rules/users, and given open issues for any removals/contradictions.
+8. **Independent judge** — the same `fresh_judge` role/model scores every round's sanitized idea against the criteria (seeing only that idea + criteria). Penalized independent score drives best-version selection, gains, and the stop rule.
+9. **Loop** — repeats steps 4-8 for at most 3 rounds. Next round receives only the current idea and open issues (accepted but unresolved objections, plus code-detected unsupported-number/contradiction issues), never the full debate history. Stops early when the non-negative weighted score gain vs the previous best is below 5% (`limits.stop_gain_threshold`). If the score drops, that round is not convergence: the next round restarts from the best-scoring version and receives an extra `rN-score-drop` issue listing the criteria that dropped and the moderator rationale.
+10. **Fresh judge output** — the best round's independent judge result provides per-criterion scores, verdict, summary, strengths/weaknesses, judge Q&A (defensible answer + `evidence_to_collect`, with `evidence_in_idea=false` flagged in `final.md`), and remaining risks.
+11. **No invented facts** — prompts forbid fabricated facts, statistics, market sizes, competitor names, and citations; code enforces the numeric ban. Unverified claims are kept in `unverified_claims` and listed in `final.md`; suspected competitor risk is framed as unverified when Scout is skipped.
 
 ## Configuration (`config.yaml`)
 
@@ -106,9 +111,9 @@ The default config spreads roles across Groq, OpenRouter, and Gemini with distin
 
 `runs/<timestamp>/`:
 
-- **`final.md`** — title, one-liner, scores/verdict, Problem, Solution, USP, Target users, Architecture, Tech stack, MVP Scope, Pitch, Judge Q&A, Remaining risks, Unverified claims / assumptions. Headings are localized for `--lang banglish`.
-- **`debate.md`** — inputs, models used (and fallback notes), scout results/skip reason, per-round builder proposals, critic objections, moderator decisions, scores, score-drop notes, open issues, stop reason, fresh judge summary, warnings.
-- **`scores.json`** — structured machine-readable record: metadata, resolved/used models, scout results, per-round scores/gains/score-drop info/decisions/open issues/updated ideas, fresh judge output, best final idea + `final_idea_round`, safe call log, key-pool cooldown snapshot (no key values).
+- **`final.md`** — title, one-liner, scores/verdict/penalty, Problem, Solution, USP, Target users, Architecture, Tech stack, MVP Scope, Pitch, Judge Q&A (answer + evidence to collect), Remaining risks, Unverified claims / assumptions, Contradiction check. Headings are localized for `--lang banglish`.
+- **`debate.md`** — inputs, models used (and fallback notes), scout results/skip reason, per-round builder proposals, critic objections and filtered/rejected objections, moderator decisions, independent judge result, scores/penalties, score-drop notes, open issues, contradiction checks, removed numeric claims, stop reason, warnings.
+- **`scores.json`** — structured machine-readable record: metadata, resolved/used models, scout results, per-round independent-judge/moderator scores, penalties, removed unsupported claims, contradictions, filtered objections, decisions, open issues, updated ideas, best final idea + `final_idea_round`, fresh judge output, safe call log, key-pool cooldown snapshot (no key values).
 
 Committed real runs:
 
@@ -123,7 +128,7 @@ All tests use mocked LLM/HTTP APIs (no network or real keys needed):
 python -m pytest -q
 ```
 
-Coverage includes: JSON extraction/repair and truncated-output rejection, 429 `retry-after` cooldown + key rotation, per-key/per-provider fallback, timeout retries, model-unavailable and insufficient-credit handling, OpenRouter free-only filtering and loud failure on paid config picks, OpenRouter reasoning-disable and daily-quota handling, call/token caps, live model discovery and role resolution, stop rule (below 5%, exact 5%, max 3 rounds), score-drop restart from the best version + best-idea retention for `final.md`/fresh judge, open-issue handoff without full history, fresh-judge isolation, moderator missing-decision handling, empty-idea ideation, scout skip/success/failure, banglish headings/instructions, output rendering, and key redaction.
+Coverage includes: JSON extraction/repair and truncated-output rejection, 429 `retry-after` cooldown + key rotation, per-key/per-provider fallback, timeout retries, model-unavailable and insufficient-credit handling, OpenRouter free-only filtering and loud failure on paid config picks, OpenRouter reasoning-disable and daily-quota handling, call/token caps, live model discovery and role resolution, stop rule (below 5%, exact 5%, max 3 rounds), score-drop restart from the best version + best-idea retention, critic-only-current-idea prompt, absent-quote/unsupported-number/duplicate objection filtering, unit-aware numeric grounding and sanitization, scoring penalties, independent judge per round + model pinning + best selection, contradiction checks (shared record vs localStorage, English UI vs low-literacy users, hardware vs low-end phones, negated hardware mentions), judge Q&A defensible answer + evidence_to_collect schema/reporting, open-issue handoff without full history, fresh-judge isolation, moderator missing-decision handling, empty-idea ideation, scout skip/success/failure, banglish headings/instructions, output rendering, and key redaction.
 
 ## Notes / limitations
 

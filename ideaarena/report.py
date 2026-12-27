@@ -65,9 +65,19 @@ LABELS: dict[str, dict[str, str]] = {
         "no_objections": "No objections.",
         "no_open_issues": "No open issues.",
         "no_judge_questions": "No judge questions were generated.",
+        "evidence_to_collect": "Evidence to collect",
         "warnings": "Warnings",
         "builder_changes_none": "No changes listed.",
         "fallback_used": "fallback used",
+        "independent_judge": "Independent judge",
+        "moderator_self_score": "Moderator self-score",
+        "score_penalty": "Score penalty",
+        "raw_judge_score": "Raw judge score",
+        "filtered_objections": "Rejected by grounding/dedupe filter",
+        "rejected_because": "reason",
+        "contradictions": "Contradiction checks",
+        "no_contradictions": "No contradictions detected.",
+        "removed_claims": "Removed unsupported numeric claims",
     },
     "banglish": {
         "final_score": "Shesh score (notun bicharok)",
@@ -127,9 +137,19 @@ LABELS: dict[str, dict[str, str]] = {
         "no_objections": "Kono apeti nei.",
         "no_open_issues": "Kono open issue nei.",
         "no_judge_questions": "Kono judge proshno toiri hoyni.",
+        "evidence_to_collect": "Ki proman joman korben",
         "warnings": "Warning",
         "builder_changes_none": "Kono change lekha hoyni.",
         "fallback_used": "fallback use hoyeche",
+        "independent_judge": "Swadhin bicharok",
+        "moderator_self_score": "Moderator er nijer score",
+        "score_penalty": "Score penalty",
+        "raw_judge_score": "Judge er raw score",
+        "filtered_objections": "Filter e bad apeti",
+        "rejected_because": "karon",
+        "contradictions": "Contradiction check",
+        "no_contradictions": "Kono contradiction pawa jayni.",
+        "removed_claims": "Beyapok number bad deya hoyeche",
     },
 }
 
@@ -179,6 +199,11 @@ def render_final_md(payload: dict[str, Any]) -> str:
         f"**{L['moderator_score']}:** {payload['moderator_score']:.1f}/100  ·  "
         f"**{L['fresh_judge_verdict']}:** {verdict}"
     )
+    penalty = float(payload.get("final_score_penalty") or 0.0)
+    if penalty > 0:
+        raw = payload.get("final_raw_judge_score")
+        raw_text = f" (raw {float(raw):.1f})" if raw is not None else ""
+        lines.append(f"**{L['score_penalty']}:** -{penalty:.1f}{raw_text}")
     lines.append("")
 
     def section(heading: str, body: list[str]) -> None:
@@ -209,6 +234,12 @@ def render_final_md(payload: dict[str, Any]) -> str:
             continue
         qa_lines.append(f"### Q{i}: {q}")
         qa_lines.append(f"**A:** {a or L['not_specified']}")
+        evidence = qa.get("evidence_to_collect") or []
+        if isinstance(evidence, str):
+            evidence = [evidence]
+        evidence = [_clean(item) for item in evidence if _clean(item)]
+        if evidence:
+            qa_lines.append(f"- **{L['evidence_to_collect']}:** " + "; ".join(evidence))
         if qa.get("evidence_in_idea") is False:
             qa_lines.append(f"_{L['not_evidenced']}_")
         qa_lines.append("")
@@ -219,6 +250,13 @@ def render_final_md(payload: dict[str, Any]) -> str:
     risks = _dedupe(list(fresh.get("remaining_risks") or []) + list(idea.get("risks") or []))
     section(L["remaining_risks"], _bullets(risks, L["none_listed"]))
     section(L["unverified"], _bullets(idea.get("unverified_claims", []), L["none_listed"]))
+
+    contradictions = payload.get("final_contradictions") or []
+    contradiction_lines = _bullets(
+        [_clean(c.get("reason")) for c in contradictions if _clean(c.get("reason"))],
+        L["no_contradictions"],
+    )
+    section(L["contradictions"], contradiction_lines)
 
     return "\n".join(lines).rstrip() + "\n"
 
@@ -292,6 +330,15 @@ def render_debate_md(payload: dict[str, Any]) -> str:
             f"**{L['score']}:** {rec['score']:.2f}/100"
             + (f" — {_criteria_inline(rec.get('criteria_scores', []))}" if rec.get("criteria_scores") else "")
         )
+        if rec.get("moderator_score") is not None:
+            mod_line = f"- **{L['moderator_self_score']}:** {rec['moderator_score']:.2f}/100"
+            if rec.get("moderator_raw_score") is not None and abs(rec["moderator_raw_score"] - rec["moderator_score"]) > 1e-9:
+                mod_line += f" (raw {rec['moderator_raw_score']:.2f})"
+            lines.append(mod_line)
+        if rec.get("score_penalty"):
+            raw = rec.get("raw_judge_score")
+            raw_text = f" (raw judge {raw:.2f})" if raw is not None else ""
+            lines.append(f"- **{L['score_penalty']}:** -{rec['score_penalty']:.2f}{raw_text}")
         if rec.get("gain") is not None:
             lines.append(f"- Score gain vs previous best: {rec['gain'] * 100:.1f}%")
         if _clean(rec.get("score_drop_note")):
@@ -328,6 +375,14 @@ def render_debate_md(payload: dict[str, Any]) -> str:
                     f"- **[{obj.get('severity', 'medium')}]** `{obj.get('id', '')}`{target}: {_clean(obj.get('reason'))}"
                 )
                 lines.append(f"  - **{L['fix']}:** {_clean(obj.get('fix'))}")
+            rejected = c.get("rejected_objections") or []
+            if rejected:
+                lines.append(f"- **{L['filtered_objections']}:**")
+                for rej in rejected:
+                    lines.append(
+                        f"  - **[{rej.get('severity', 'medium')}]** {_clean(rej.get('reason'))} — "
+                        f"{L['rejected_because']}: {_clean(rej.get('rejection_reason'))}"
+                    )
             lines.append("")
         if not any_objection and not rec.get("critics"):
             lines.append(f"- {L['no_objections']}")
@@ -354,6 +409,31 @@ def render_debate_md(payload: dict[str, Any]) -> str:
                 )
         else:
             lines.append(f"- {L['no_open_issues']}")
+        removed = rec.get("removed_unsupported_claims") or []
+        if removed:
+            lines.append("")
+            lines.append(
+                f"**{L['removed_claims']}:** "
+                + "; ".join(_clean(c.get("text")) for c in removed if _clean(c.get("text")))
+            )
+        lines.append("")
+        lines.append(f"**{L['contradictions']}:**")
+        contradictions = rec.get("contradictions") or []
+        if contradictions:
+            for contradiction in contradictions:
+                lines.append(
+                    f"- **[{contradiction.get('severity', 'high')}]** {_clean(contradiction.get('reason'))} "
+                    f"→ **{L['fix']}:** {_clean(contradiction.get('fix'))}"
+                )
+        else:
+            lines.append(f"- {L['no_contradictions']}")
+        judge = rec.get("independent_judge") or {}
+        if judge:
+            lines.append("")
+            lines.append(
+                f"**{L['independent_judge']}:** {_clean(judge.get('verdict')) or 'n/a'} — "
+                f"{_clean(judge.get('summary'))}"
+            )
         if _clean(rec.get("stop_reason")):
             lines.append("")
             lines.append(f"**{L['stop_reason']}:** {_clean(rec.get('stop_reason'))}")
@@ -411,11 +491,16 @@ def build_scores(payload: dict[str, Any]) -> dict[str, Any]:
         "final_score": {
             "fresh_judge": payload["fresh_judge_score"],
             "moderator": payload["moderator_score"],
+            "raw_judge": payload.get("final_raw_judge_score"),
+            "penalty": payload.get("final_score_penalty", 0.0),
+            "source": "independent_judge" if payload.get("final_judge_ok") else "moderator_fallback",
             "verdict": payload["fresh_judge"].get("verdict", ""),
         },
         "fresh_judge": payload["fresh_judge"],
         "final_idea": payload["final_idea"],
         "final_idea_round": payload.get("final_idea_round"),
+        "final_contradictions": payload.get("final_contradictions", []),
+        "final_removed_unsupported_claims": payload.get("final_removed_unsupported_claims", []),
         "call_log": payload.get("call_log", []),
         "key_pool": payload.get("key_pool", {}),
     }

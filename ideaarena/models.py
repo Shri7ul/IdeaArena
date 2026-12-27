@@ -272,11 +272,47 @@ class JudgeQA(BaseModel):
     question: str = Field(min_length=3)
     answer: str = Field(min_length=1)
     evidence_in_idea: bool = True
+    evidence_to_collect: list[str] = Field(min_length=1)
 
     @field_validator("question", "answer", mode="before")
     @classmethod
     def _texts(cls, v: Any) -> Any:
         return _coerce_text(v)
+
+    @field_validator("answer", mode="after")
+    @classmethod
+    def _defensible_answer(cls, v: str) -> str:
+        import re
+
+        norm = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", v.lower())).strip()
+        if norm in {
+            "no proof",
+            "not shown",
+            "not shown in the idea",
+            "no evidence",
+            "not evidenced",
+            "cannot answer",
+            "none",
+            "n a",
+            "na",
+        }:
+            raise ValueError(
+                "answer must give a defensible response, not only state that proof is missing"
+            )
+        return v
+
+    @field_validator("evidence_to_collect", mode="before")
+    @classmethod
+    def _evidence_list(cls, v: Any) -> Any:
+        return _coerce_list(v)
+
+    @field_validator("evidence_to_collect", mode="after")
+    @classmethod
+    def _evidence_nonempty(cls, v: list[str]) -> list[str]:
+        items = [str(item).strip() for item in v if str(item).strip()]
+        if not items:
+            raise ValueError("evidence_to_collect must list at least one concrete item to collect")
+        return items
 
     @field_validator("evidence_in_idea", mode="before")
     @classmethod

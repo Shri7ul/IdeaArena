@@ -72,8 +72,8 @@ def test_stop_rule_stops_when_gain_under_5_percent(tmp_path):
     assert result.rounds_run == 2
     assert "below" in result.stop_reason
     assert arena.counts["moderator"] == 2
-    assert arena.counts["fresh_judge"] == 1
-    assert result.calls_used == 15  # (3 builders + 3 critics + 1 moderator) * 2 + 1 fresh judge
+    assert arena.counts["fresh_judge"] == 2  # independent judge scores every round
+    assert result.calls_used == 16  # (3 builders + 3 critics + 1 moderator + 1 judge) * 2
 
     scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
     assert scores["meta"]["rounds_run"] == 2
@@ -82,8 +82,8 @@ def test_stop_rule_stops_when_gain_under_5_percent(tmp_path):
     assert scores["rounds"][1]["gain"] == pytest.approx(0.025)
     assert scores["rounds"][1]["score"] == 82.0
     assert scores["final_score"]["moderator"] == 82.0
-    assert scores["final_score"]["fresh_judge"] == pytest.approx((78 * 2 + 72) / 3)
-    assert result.final_score == pytest.approx(76.0)
+    assert scores["final_score"]["fresh_judge"] == pytest.approx(82.0)
+    assert result.final_score == pytest.approx(82.0)
 
 
 def test_stop_rule_continues_when_gain_is_at_least_5_percent_and_caps_at_3(tmp_path):
@@ -93,7 +93,7 @@ def test_stop_rule_continues_when_gain_is_at_least_5_percent_and_caps_at_3(tmp_p
     assert result.rounds_run == 3
     assert "Reached max rounds" in result.stop_reason
     assert arena.counts["moderator"] == 3
-    assert result.calls_used == 22  # 7 * 3 + 1
+    assert result.calls_used == 24  # 8 * 3 (3 builders + 3 critics + moderator + judge)
     scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
     assert scores["rounds"][0]["gain"] is None
     assert scores["rounds"][1]["gain"] == pytest.approx(0.2)
@@ -148,7 +148,10 @@ def test_score_drop_on_round2_runs_round3_from_best_version(tmp_path):
     assert "r2-score-drop" in round3_builder
     assert "Round 2 score (70.00) dropped below best round 1 (80.00)" in round3_builder
     round3_critic = _joined(_calls(arena, "critic_judge")[2])
-    assert "r2-score-drop" in round3_critic
+    assert "Problem R3" in round3_critic  # reviews the current round's merged candidate
+    assert "Problem R2" not in round3_critic
+    assert "r2-score-drop" not in round3_critic  # critics see only the current idea, not open issues
+    assert "Review ONLY the CURRENT IDEA" in round3_critic
 
     # Round 3 improves over the best and becomes the new best version.
     assert r3["score"] == 90.0
@@ -159,7 +162,9 @@ def test_score_drop_on_round2_runs_round3_from_best_version(tmp_path):
     assert scores["final_idea_round"] == 3
     assert scores["final_score"]["moderator"] == 90.0
     assert result.moderator_score == 90.0
-    assert "Final Title R3" in _joined(_calls(arena, "fresh_judge")[0])
+    judge_calls = _calls(arena, "fresh_judge")
+    assert "Final Title R3" in _joined(judge_calls[2])
+    assert "Final Title R1" in _joined(judge_calls[0])
 
 
 def test_final_idea_and_fresh_judge_use_best_version_not_worse_last_round(tmp_path):
@@ -223,9 +228,13 @@ def test_rounds_pass_only_current_idea_and_open_issues(tmp_path):
     assert "OPEN_R1" not in r3 and "USER_CHANGE_R1" not in r3
     assert "USER_CHANGE_R2" not in r3
 
-    # Critics in round 2 also see open issues, not the rejected/resolved ones.
+    # Critics in round 2 see only the current candidate idea and context, never previous open issues/history.
     critic_r2 = _joined(_calls(arena, "critic_judge")[1])
-    assert "OPEN_R1" in critic_r2 and "REJECTED_R1" not in critic_r2 and "VERDICT_R1" not in critic_r2
+    assert "Problem R2" in critic_r2
+    assert "Problem R1" not in critic_r2
+    assert "OPEN_R1" not in critic_r2 and "REJECTED_R1" not in critic_r2 and "VERDICT_R1" not in critic_r2
+    assert "OPEN ISSUES" not in critic_r2
+    assert "Review ONLY the CURRENT IDEA" in critic_r2
 
     # Moderator in round 2 sees current idea, open issues, current proposals/objections only.
     mod_calls = _calls(arena, "moderator")
@@ -270,16 +279,21 @@ def test_fresh_judge_sees_only_final_idea_and_criteria(tmp_path):
     _run(tmp_path, arena)
 
     fresh_calls = _calls(arena, "fresh_judge")
-    assert len(fresh_calls) == 1
-    content = _joined(fresh_calls[0])
-    assert "Impact 40%, Feasibility 60%" in content  # criteria
-    assert "Final Title R3" in content and "Problem R3" in content  # final idea
-    assert "education" not in content  # theme is not passed
-    assert "48h hackathon" not in content  # rules are not passed
-    assert "Python, web" not in content  # team skills are not passed
-    assert "OPEN_R" not in content and "REJECTED_R" not in content
-    assert "VERDICT_R" not in content and "MOD_" not in content
-    assert "USER_CHANGE" not in content
+    assert len(fresh_calls) == 3  # one independent judge call per round
+    assert {c["model"] for c in fresh_calls} == {"openrouter/fresh-judge-m:free"}
+    for idx, call in enumerate(fresh_calls, 1):
+        content = _joined(call)
+        assert "Impact 40%, Feasibility 60%" in content  # criteria
+        assert f"Final Title R{idx}" in content and f"Problem R{idx}" in content  # that round's idea
+        assert "education" not in content  # theme is not passed
+        assert "48h hackathon" not in content  # rules are not passed
+        assert "Python, web" not in content  # team skills are not passed
+        assert "OPEN_R" not in content and "REJECTED_R" not in content
+        assert "VERDICT_R" not in content and "MOD_" not in content
+        assert "USER_CHANGE" not in content
+        # No other round's idea is visible.
+        other = "R2" if idx != 2 else "R1"
+        assert f"Final Title {other}" not in content
 
 
 def test_fresh_judge_failure_degrades_gracefully(tmp_path):
@@ -405,10 +419,12 @@ def test_final_md_scores_json_and_no_secret_leaks(tmp_path):
     ]:
         assert heading in final
     assert final.startswith("# Final Title R2")
-    assert "76.0/100" in final
+    assert "82.0/100" in final
     assert "FRESH_RISK" in final and "RISK_R2" in final
     assert "Why will users use it?" in final
     assert "Not evidenced in the idea" in final
+    assert "Evidence to collect" in final
+    assert "pilot usage logs from a small set of users" in final
     assert "CLAIM_R2" in final
 
     debate = result.debate_path.read_text(encoding="utf-8")
@@ -422,7 +438,8 @@ def test_final_md_scores_json_and_no_secret_leaks(tmp_path):
         assert key in scores
     assert scores["final_idea"]["title"] == "Final Title R2"
     assert scores["models"]["builder_user_value"] == {"provider": "groq", "model": "builder-user-m"}
-    assert scores["meta"]["calls_used"] == 15
+    assert scores["meta"]["calls_used"] == 16
+    assert scores["final_score"]["fresh_judge"] == pytest.approx(82.0)
     assert scores["meta"]["stop_reason"]
 
     # Different models across builders, critics, moderator, fresh judge.

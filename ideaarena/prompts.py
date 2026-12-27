@@ -28,7 +28,10 @@ IDEA_KEYS = (
 
 NO_FACTS = (
     "Do not invent facts, statistics, market sizes, competitor names, or citations. "
-    "Anything you cannot verify must be phrased as an assumption and listed in unverified_claims."
+    "Do not introduce ANY number, percentage, rate, time saving, count, price, or statistic unless it "
+    "appears verbatim in the user's input or a cited Scout result. Never turn an assumption into a metric; "
+    "keep qualitative claims qualitative. Anything you cannot verify must be phrased as an assumption and "
+    "listed in unverified_claims."
 )
 
 JSON_ONLY = "Return ONLY valid JSON (no markdown fences, no commentary)."
@@ -167,23 +170,26 @@ CRITIC_META: dict[str, dict[str, str]] = {
 def critic_messages(
     role: str,
     idea: Idea,
-    open_issues: list[OpenIssue],
     inp: RunInput,
     scout: ScoutResult,
 ) -> list[dict[str, str]]:
     meta = CRITIC_META[role]
     system = (
-        f"You are the {meta['label']} in a hackathon idea arena. Find reasons the idea would FAIL the preliminary "
-        "round. Be harsh, specific, and fair. Return at most 4 objections, strongest first. Every objection MUST "
-        "include severity (high|medium|low), reason, fix (what would fix it), and target (which part of the idea). "
-        "Keep each field to 1-2 short sentences. Do not invent facts, statistics, or specific competitor names; "
-        f"phrase suspicions as risks to verify. {lang_instruction(inp.lang)} "
+        f"You are the {meta['label']} in a hackathon idea arena. Find reasons the CURRENT IDEA would FAIL "
+        "the preliminary round. Review ONLY the CURRENT IDEA below; there is no debate history. Do not "
+        "reference previous rounds, previous objections, or any claim not present in CURRENT IDEA. Every "
+        "quotation in reason/fix/target MUST appear verbatim in CURRENT IDEA; objections quoting absent text "
+        "or mentioning numbers not in user input or cited Scout results will be rejected by code. Do not "
+        "duplicate another objection. Be harsh, specific, and fair. Return at most 4 objections, strongest "
+        "first. Every objection MUST include severity (high|medium|low), reason, fix (what would fix it), and "
+        "target (which part of the idea). Keep each field to 1-2 short sentences. Do not invent facts, "
+        "statistics, or specific competitor names; phrase suspicions as risks to verify. "
+        f"{lang_instruction(inp.lang)} "
         f"{JSON_ONLY} Keys: verdict (string), objections (list of {{severity, reason, fix, target}})."
     )
     user = (
         f"CONTEXT:\n{context_block(inp, scout)}\n\n"
         f"CURRENT IDEA (JSON):\n{_json(idea)}\n\n"
-        f"OPEN ISSUES (from previous round, may be empty):\n{_issues_json(open_issues)}\n\n"
         f"TASK:\n{meta['task']}"
     )
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -201,8 +207,13 @@ def moderator_messages(
         "You are the impartial moderator of a hackathon idea arena. Rule on EVERY objection by its exact id: "
         "accept (valid) or reject (invalid/not worth it) with a reason. For accepted objections set "
         "resolved=true ONLY if updated_idea already fixes it; otherwise resolved=false so it stays open for the "
-        "next round. Merge the useful builder proposals and accepted fixes into a complete updated idea. Score "
-        "the updated idea against the judging criteria: one entry per criterion with score 0-100, weight "
+        "next round. Merge the useful builder proposals and accepted fixes into a complete updated idea. Use "
+        "ONLY numbers that appear in the user's input, the CURRENT IDEA, or cited Scout results. Never add a "
+        "percentage, retention rate, time saving, count, or other metric that is not already present; "
+        "unsupported numeric claims will be removed by code and penalized. Check the merged idea for "
+        "contradictions with rules and target users (for example: shared record vs localStorage-only storage, "
+        "English-only UI for low-literacy/Bangla users, extra hardware vs low-end phones) and avoid them. "
+        "Score the updated idea against the judging criteria: one entry per criterion with score 0-100, weight "
         "(relative importance), and short reason. Keep updated_idea fields and each reason to 1-2 concise "
         "sentences so the JSON fits in the token budget. architecture must be a single plain-text string "
         "(not an object), and list fields must be lists of short strings. Do not invent facts, statistics, or citations; keep unverified "
@@ -227,18 +238,24 @@ def fresh_judge_messages(idea: Idea, inp: RunInput) -> list[dict[str, str]]:
         "(problem clarity, novelty, feasibility, impact, demo readiness)."
     )
     system = (
-        "You are a fresh judge for a hackathon preliminary round. You see ONLY the final idea and the judging "
-        "criteria; you have no debate history. Score strictly against each criterion (0-100 each, weight = "
-        "relative importance, short reason). Give a verdict (strong_accept|accept|borderline|reject), short "
-        "summary, strengths, weaknesses, the tough questions judges would ask with answers grounded ONLY in the "
-        "idea (if the idea lacks evidence, set evidence_in_idea=false and say what is missing; do not invent "
-        f"facts or statistics), and remaining risks. {lang_instruction(inp.lang)} {JSON_ONLY} Keys: "
+        "You are an independent fresh judge for a hackathon preliminary round. You see ONLY the idea under "
+        "review and the judging criteria; you have no debate history. Score strictly against each criterion "
+        "(0-100 each, weight = relative importance, short reason). Give a verdict "
+        "(strong_accept|accept|borderline|reject), short summary, strengths, weaknesses, the tough questions "
+        "judges would ask, and remaining risks. For EVERY judge question you MUST provide: (1) answer: a "
+        "defensible, honest answer grounded only in the idea and criteria — never reply only that proof is "
+        "missing; state what the idea establishes and how the team can defend the point, (2) evidence_in_idea: "
+        "true only if the idea itself contains evidence, and (3) evidence_to_collect: a non-empty list of 1-3 "
+        "concrete artifacts, tests, interviews, or data the team should collect before judging (describe what "
+        "to collect, never invent results or numbers). Do not invent facts, statistics, or numbers not present "
+        f"in the idea or criteria. {lang_instruction(inp.lang)} {JSON_ONLY} Keys: "
         "criteria_scores (list of {criterion, score, weight, reason}), verdict, summary, strengths (list), "
-        "weaknesses (list), judge_qa (list of {question, answer, evidence_in_idea}), remaining_risks (list)."
+        "weaknesses (list), judge_qa (list of {question, answer, evidence_in_idea, evidence_to_collect (list)}), "
+        "remaining_risks (list)."
     )
     user = (
         f"JUDGING CRITERIA:\n{criteria}\n\n"
-        f"FINAL IDEA (JSON):\n{_json(idea)}\n\n"
+        f"IDEA UNDER REVIEW (JSON):\n{_json(idea)}\n\n"
         "Return the JSON object."
     )
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]

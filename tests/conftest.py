@@ -152,12 +152,43 @@ def fake_models_get(url: str, headers: dict | None = None, params: dict | None =
 class FakeArena:
     """Deterministic fake LLM for pipeline tests, keyed by model -> role."""
 
-    def __init__(self, scores: list[float] | None = None, fail_fresh_judge: bool = False, criteria: list[str] | None = None):
+    _TOPICS = {
+        1: {
+            "open": ("OPEN_R1 problem framing lacks a concrete garage workflow", "FIX_OPEN_R1"),
+            "rejected": ("REJECTED_R1 pitch wording nitpick about tone", "FIX_REJECTED_R1"),
+            "resolved": ("RESOLVED_R1 demo risk is handled by a fallback script", "FIX_RESOLVED_R1"),
+            "existing": ("EXISTING_R1 offline conflict handling overlaps with known ledgers", "FIX_EXISTING_R1"),
+        },
+        2: {
+            "open": ("OPEN_R2 feasibility concern about low-end browser storage limits", "FIX_OPEN_R2"),
+            "rejected": ("REJECTED_R2 title capitalization nitpick", "FIX_REJECTED_R2"),
+            "resolved": ("RESOLVED_R2 offline sync edge case is covered by retry logic", "FIX_RESOLVED_R2"),
+            "existing": ("EXISTING_R2 adoption evidence for drivers is missing from the pilot plan", "FIX_EXISTING_R2"),
+        },
+        3: {
+            "open": ("OPEN_R3 impact measurement plan is vague for the final demo", "FIX_OPEN_R3"),
+            "rejected": ("REJECTED_R3 slide color choice nitpick", "FIX_REJECTED_R3"),
+            "resolved": ("RESOLVED_R3 privacy note is addressed by local-only data", "FIX_RESOLVED_R3"),
+            "existing": ("EXISTING_R3 pricing evidence for garages is not established", "FIX_EXISTING_R3"),
+        },
+    }
+
+    def __init__(
+        self,
+        scores: list[float] | None = None,
+        fail_fresh_judge: bool = False,
+        criteria: list[str] | None = None,
+        judge_scores: list[float] | None = None,
+    ):
         self.scores = list(scores or [60.0, 64.0, 70.0])
+        self.judge_scores = list(judge_scores) if judge_scores is not None else list(self.scores)
         self.fail_fresh_judge = fail_fresh_judge
         self.criteria = criteria or ["Impact", "Feasibility"]
         self.calls: list[dict[str, Any]] = []
         self.counts: dict[str, int] = defaultdict(int)
+
+    def _topic(self, n: int) -> dict[str, tuple[str, str]]:
+        return self._TOPICS.get(n, self._TOPICS[3])
 
     def __call__(self, **kwargs: Any) -> Any:
         model = kwargs["model"]
@@ -234,13 +265,14 @@ class FakeArena:
                     "unverified_claims": [],
                 }
             )
+        topics = self._topic(n)
         if role == "critic_judge":
             return ok_json(
                 {
                     "verdict": f"VERDICT_R{n} harsh",
                     "objections": [
-                        {"severity": "high", "reason": f"OPEN_R{n} weak problem", "fix": f"FIX_OPEN_R{n}", "target": "problem"},
-                        {"severity": "low", "reason": f"REJECTED_R{n} nitpick", "fix": "FIX_REJECTED", "target": "pitch"},
+                        {"severity": "high", "reason": topics["open"][0], "fix": topics["open"][1], "target": "problem"},
+                        {"severity": "low", "reason": topics["rejected"][0], "fix": topics["rejected"][1], "target": "pitch"},
                     ],
                 }
             )
@@ -249,7 +281,7 @@ class FakeArena:
                 {
                     "verdict": f"LOOP_VERDICT_R{n}",
                     "objections": [
-                        {"severity": "high", "reason": f"RESOLVED_R{n} demo risk", "fix": "FIX_RESOLVED", "target": "architecture"}
+                        {"severity": "high", "reason": topics["resolved"][0], "fix": topics["resolved"][1], "target": "architecture"}
                     ],
                 }
             )
@@ -258,7 +290,7 @@ class FakeArena:
                 {
                     "verdict": f"EXIST_VERDICT_R{n}",
                     "objections": [
-                        {"severity": "medium", "reason": f"EXISTING_R{n} competitor", "fix": "FIX_EXISTING", "target": "usp"}
+                        {"severity": "medium", "reason": topics["existing"][0], "fix": topics["existing"][1], "target": "usp"}
                     ],
                 }
             )
@@ -297,19 +329,33 @@ class FakeArena:
         if role == "fresh_judge":
             if self.fail_fresh_judge:
                 raise RuntimeError("fresh judge down")
+            judge_score = self.judge_scores[min(n - 1, len(self.judge_scores) - 1)]
             return ok_json(
                 {
                     "criteria_scores": [
-                        {"criterion": self.criteria[0], "score": 78, "weight": 2, "reason": "fresh reason"},
-                        {"criterion": self.criteria[1], "score": 72, "weight": 1, "reason": "fresh reason"},
+                        {"criterion": self.criteria[0], "score": judge_score, "weight": 2, "reason": "fresh reason"},
+                        {"criterion": self.criteria[1], "score": judge_score, "weight": 1, "reason": "fresh reason"},
                     ],
                     "verdict": "accept",
                     "summary": "FRESH_SUMMARY",
                     "strengths": ["clear demo"],
                     "weaknesses": ["thin evidence"],
                     "judge_qa": [
-                        {"question": "Why will users use it?", "answer": "Because it saves time.", "evidence_in_idea": True},
-                        {"question": "What is your traction?", "answer": "Not shown in the idea.", "evidence_in_idea": False},
+                        {
+                            "question": "Why will users use it?",
+                            "answer": "The idea targets a concrete user workflow and the demo can show the core task end to end.",
+                            "evidence_in_idea": True,
+                            "evidence_to_collect": ["usability test notes from target users"],
+                        },
+                        {
+                            "question": "What is your traction?",
+                            "answer": "The idea is still at prototype stage; present a small pilot plan as a hypothesis to validate.",
+                            "evidence_in_idea": False,
+                            "evidence_to_collect": [
+                                "pilot usage logs from a small set of users",
+                                "interview notes from target users",
+                            ],
+                        },
                     ],
                     "remaining_risks": ["FRESH_RISK"],
                 }
