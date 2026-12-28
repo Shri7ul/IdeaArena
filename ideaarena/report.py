@@ -47,6 +47,7 @@ LABELS: dict[str, dict[str, str]] = {
         "no_scout_results": "No existing solutions found.",
         "round": "Round",
         "builders": "Builder proposals",
+        "builder_rebuttals": "Builder rebuttals",
         "changes": "Changes",
         "critics": "Critic objections",
         "moderator_decisions": "Moderator decisions",
@@ -119,6 +120,7 @@ LABELS: dict[str, dict[str, str]] = {
         "no_scout_results": "Purber kono solution pawa jayni.",
         "round": "Round",
         "builders": "Builder proposals (Prostabs)",
+        "builder_rebuttals": "Builder rebuttals (Uttor)",
         "changes": "Changes (Ki badleche)",
         "critics": "Critic objections (Apeti)",
         "moderator_decisions": "Moderator decisions (Moderator er raay)",
@@ -357,6 +359,26 @@ def render_debate_md(payload: dict[str, Any]) -> str:
                 lines.append(f"- {L['builder_changes_none']}")
             if b.get("unverified_claims"):
                 lines.append(f"- {L['unverified']}: " + "; ".join(_dedupe(b["unverified_claims"])))
+            lines.append("")
+
+        rebuttal = rec.get("builder_rebuttals") or {}
+        if rebuttal.get("rebuttals") or rebuttal.get("core_features_to_keep"):
+            lines.append(f"### {L['builder_rebuttals']}")
+            for r in rebuttal.get("rebuttals", []):
+                keep = "keep" if r.get("keep_core_feature", True) else "cut"
+                lines.append(
+                    f"- `{_clean(r.get('objection_id'))}` ({keep}): {_clean(r.get('response'))}"
+                    + (
+                        f" — approach: {_clean(r.get('feasible_approach'))}"
+                        if _clean(r.get("feasible_approach"))
+                        else ""
+                    )
+                )
+            if rebuttal.get("core_features_to_keep"):
+                lines.append(
+                    "- Core features to keep: "
+                    + "; ".join(_clean(x) for x in rebuttal["core_features_to_keep"])
+                )
             lines.append("")
 
         lines.append(f"### {L['critics']}")

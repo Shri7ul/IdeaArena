@@ -73,7 +73,7 @@ def test_stop_rule_stops_when_gain_under_5_percent(tmp_path):
     assert "below" in result.stop_reason
     assert arena.counts["moderator"] == 2
     assert arena.counts["fresh_judge"] == 2  # independent judge scores every round
-    assert result.calls_used == 16  # (3 builders + 3 critics + 1 moderator + 1 judge) * 2
+    assert result.calls_used == 18  # (3 builders + 1 rebuttal + 3 critics + 1 moderator + 1 judge) * 2
 
     scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
     assert scores["meta"]["rounds_run"] == 2
@@ -93,7 +93,7 @@ def test_stop_rule_continues_when_gain_is_at_least_5_percent_and_caps_at_3(tmp_p
     assert result.rounds_run == 3
     assert "Reached max rounds" in result.stop_reason
     assert arena.counts["moderator"] == 3
-    assert result.calls_used == 24  # 8 * 3 (3 builders + 3 critics + moderator + judge)
+    assert result.calls_used == 27  # 9 * 3 (3 builders + rebuttal + 3 critics + moderator + judge)
     scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
     assert scores["rounds"][0]["gain"] is None
     assert scores["rounds"][1]["gain"] == pytest.approx(0.2)
@@ -117,7 +117,7 @@ def test_max_rounds_one_runs_single_round(tmp_path):
     result, _ = _run(tmp_path, arena, cfg=cfg)
     assert result.rounds_run == 1
     assert "Reached max rounds (1)" in result.stop_reason
-    assert result.calls_used == 8  # 7 + fresh judge
+    assert result.calls_used == 9  # 8 + fresh judge
 
 
 # ---------------------------------------------------------------------------
@@ -438,7 +438,7 @@ def test_final_md_scores_json_and_no_secret_leaks(tmp_path):
         assert key in scores
     assert scores["final_idea"]["title"] == "Final Title R2"
     assert scores["models"]["builder_user_value"] == {"provider": "groq", "model": "builder-user-m"}
-    assert scores["meta"]["calls_used"] == 16
+    assert scores["meta"]["calls_used"] == 18
     assert scores["final_score"]["fresh_judge"] == pytest.approx(82.0)
     assert scores["meta"]["stop_reason"]
 

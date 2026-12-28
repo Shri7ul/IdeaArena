@@ -18,13 +18,16 @@ from .models import (
     InnovationOutput,
     ModeratorOutput,
     OpenIssue,
+    RebuttalOutput,
     RunInput,
     ScoutResult,
     UserValueOutput,
-    overall_score,
+    apply_criteria_weights,
+    parse_criteria_weights,
 )
 from .prompts import (
     builder_messages,
+    builder_rebuttal_messages,
     critic_messages,
     fresh_judge_messages,
     ideator_messages,
@@ -295,6 +298,7 @@ def run_pipeline(
 
     allowed_nums = allowed_claims(inp, scout)
     objection_nums = objection_allowed_claims(inp, scout)
+    criteria_weights = parse_criteria_weights(inp.criteria)
     quote_context_parts = [inp.theme, inp.rules, inp.criteria, inp.skills, inp.time_budget]
     if scout.used:
         for item in scout.results:
@@ -449,11 +453,73 @@ def run_pipeline(
                 }
             )
 
+        # Builders answer critic objections (including feasibility/pretrained-model claims)
+        # BEFORE the moderator decides whether to cut any core feature of the user's idea.
+        say(f"Round {round_no}/{max_rounds}: builder rebuttal...")
+        rebuttal_out, rebuttal_res = router.call_json(
+            "builder_feasibility",
+            builder_rebuttal_messages(candidate, objections, inp, scout),
+            RebuttalOutput,
+            max_tokens=ROLE_MAX_TOKENS["builder_feasibility"],
+        )
+        rebuttals_payload: list[dict[str, Any]] = []
+        rebuttal_removed: list[dict[str, Any]] = []
+        for idx, item in enumerate(rebuttal_out.rebuttals):
+            response_text, found = sanitize_text(
+                item.response, allowed_nums, f"builder_rebuttal.rebuttals[{idx}].response"
+            )
+            rebuttal_removed.extend(found)
+            if len(response_text.strip()) < 2:
+                response_text = (
+                    "No feasible approach confirmed; evaluate within the team skills and time budget."
+                )
+            approach_text, found = sanitize_text(
+                item.feasible_approach,
+                allowed_nums,
+                f"builder_rebuttal.rebuttals[{idx}].feasible_approach",
+            )
+            rebuttal_removed.extend(found)
+            rebuttals_payload.append(
+                {
+                    "objection_id": item.objection_id,
+                    "response": response_text.strip(),
+                    "feasible_approach": approach_text.strip(),
+                    "keep_core_feature": item.keep_core_feature,
+                }
+            )
+        core_features_to_keep: list[str] = []
+        for idx, feature in enumerate(rebuttal_out.core_features_to_keep):
+            clean_feature, found = sanitize_text(
+                str(feature),
+                allowed_nums,
+                f"builder_rebuttal.core_features_to_keep[{idx}]",
+            )
+            rebuttal_removed.extend(found)
+            if clean_feature.strip():
+                core_features_to_keep.append(clean_feature.strip())
+        rebuttal_record = {
+            "role": "builder_feasibility",
+            "provider": rebuttal_res.provider,
+            "model": rebuttal_res.model,
+            "rebuttals": rebuttals_payload,
+            "core_features_to_keep": core_features_to_keep,
+            "removed_unsupported_claims": dedupe_removed_claims(rebuttal_removed),
+        }
+
         # Moderator: rule on every objection, update the idea, score against criteria
         say(f"Round {round_no}/{max_rounds}: moderator...")
         mod_out, mod_res = router.call_json(
             "moderator",
-            moderator_messages(candidate, open_issues, builder_outputs, objections, inp, scout),
+            moderator_messages(
+                candidate,
+                open_issues,
+                builder_outputs,
+                objections,
+                inp,
+                scout,
+                rebuttals_payload,
+                core_features_to_keep,
+            ),
             ModeratorOutput,
             max_tokens=ROLE_MAX_TOKENS["moderator"],
         )
@@ -512,6 +578,7 @@ def run_pipeline(
             )
             criteria_removed.extend(found)
             mod_criteria.append(criterion.model_copy(update={"reason": clean_reason}))
+        mod_criteria, moderator_raw_score = apply_criteria_weights(mod_criteria, criteria_weights)
 
         removed_claims = dedupe_removed_claims(
             idea_removed + rationale_removed + criteria_removed
@@ -565,6 +632,7 @@ def run_pipeline(
         judge_provider = ""
         judge_model = ""
         judge_removed: list[dict[str, Any]] = []
+        judge_weighted_score: float | None = None
         try:
             round_judge, judge_res = router.call_json(
                 "fresh_judge",
@@ -576,6 +644,10 @@ def run_pipeline(
             judge_ok = bool(round_judge.criteria_scores)
             if judge_ok:
                 round_judge, judge_removed = sanitize_judge_output(round_judge, allowed_nums)
+                judge_criteria, judge_weighted_score = apply_criteria_weights(
+                    round_judge.criteria_scores, criteria_weights
+                )
+                round_judge = round_judge.model_copy(update={"criteria_scores": judge_criteria})
                 # Pin the same independent judge model for all later rounds.
                 router.resolved["fresh_judge"] = ModelChoice(judge_provider, judge_model)
         except RouterError as exc:
@@ -588,18 +660,17 @@ def run_pipeline(
                 remaining_risks=[],
             )
 
-        moderator_raw_score = overall_score(mod_out.criteria_scores)
         moderator_score = round(max(0.0, moderator_raw_score - total_penalty), 2)
         if judge_ok:
-            raw_judge_score: float | None = overall_score(round_judge.criteria_scores)
-            score = round(max(0.0, raw_judge_score - total_penalty), 2)
+            raw_judge_score: float | None = judge_weighted_score
+            score = round(max(0.0, float(raw_judge_score or 0.0) - total_penalty), 2)
             score_source = "independent_judge"
             round_criteria = round_judge.criteria_scores
         else:
             raw_judge_score = None
             score = round(max(0.0, moderator_raw_score - total_penalty), 2)
             score_source = "moderator_fallback"
-            round_criteria = mod_out.criteria_scores
+            round_criteria = mod_criteria
 
         best_before = best_score
         best_round_before = best_round
@@ -707,6 +778,7 @@ def run_pipeline(
                 "moderator_criteria_scores": [c.model_dump() for c in mod_criteria],
                 "score_rationale": rationale,
                 "builders": builder_records,
+                "builder_rebuttals": rebuttal_record,
                 "critics": critic_records,
                 "filtered_objections": filtered_objections,
                 "decisions": [d.model_dump() for d in final_decisions],

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -251,6 +252,48 @@ class Decision(BaseModel):
         return v
 
 
+class ObjectionRebuttal(BaseModel):
+    objection_id: str = ""
+    response: str = Field(min_length=1)
+    feasible_approach: str = ""
+    keep_core_feature: bool = True
+
+    @field_validator("objection_id", "response", "feasible_approach", mode="before")
+    @classmethod
+    def _texts(cls, v: Any) -> Any:
+        return _coerce_text(v)
+
+    @field_validator("keep_core_feature", mode="before")
+    @classmethod
+    def _bool(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            s = v.strip().lower()
+            if s in {"true", "yes", "1"}:
+                return True
+            if s in {"false", "no", "0"}:
+                return False
+        return v
+
+
+class RebuttalOutput(BaseModel):
+    rebuttals: list[ObjectionRebuttal] = Field(default_factory=list)
+    core_features_to_keep: list[str] = Field(default_factory=list)
+
+    @field_validator("rebuttals", mode="before")
+    @classmethod
+    def _rebuttal_list(cls, v: Any) -> Any:
+        if v is None:
+            return []
+        if isinstance(v, dict):
+            return [v]
+        return v
+
+    @field_validator("core_features_to_keep", mode="before")
+    @classmethod
+    def _features(cls, v: Any) -> Any:
+        return _coerce_list(v)
+
+
 class ModeratorOutput(BaseModel):
     decisions: list[Decision] = Field(default_factory=list)
     updated_idea: Idea
@@ -378,3 +421,100 @@ def overall_score(scores: list[CriterionScore]) -> float:
     if total_weight <= 0:
         return round(sum(s.score for s in scores) / len(scores), 2)
     return round(sum(s.score * w for s, w in zip(scores, weights)) / total_weight, 2)
+
+
+_CRITERIA_WEIGHT_RE = re.compile(
+    r"^(?P<name>.*?)[\s:=\-–—(]*(?P<weight>\d+(?:\.\d+)?)\s*%?\s*\)?\s*"
+    r"(?:marks?|points?|pts?)?\s*$",
+    re.IGNORECASE,
+)
+
+
+def normalize_criterion_name(name: str) -> str:
+    """Normalize criterion names so 'problem_relevance' matches 'problem relevance'."""
+    value = str(name or "").lower().replace("&", " and ")
+    value = re.sub(r"[_\-/]+", " ", value)
+    value = re.sub(r"[^a-z0-9% ]+", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def parse_criteria_weights(criteria: str) -> list[tuple[str, float]]:
+    """Parse criterion names and weights from the --criteria text.
+
+    Supports forms like 'problem relevance 30, innovation 20', 'Impact 40%, Feasibility 60%',
+    'problem relevance: 30' or plain names without weights (weight 1.0 each).
+    """
+    text = str(criteria or "").strip()
+    if not text:
+        return []
+    parsed: list[tuple[str, float]] = []
+    for part in re.split(r"[,;\n]+", text):
+        part = part.strip()
+        if not part:
+            continue
+        match = _CRITERIA_WEIGHT_RE.match(part)
+        if match:
+            name = normalize_criterion_name(match.group("name").strip(" :=–—(-"))
+            weight = float(match.group("weight"))
+            if name and weight > 0:
+                parsed.append((name, weight))
+                continue
+        name = normalize_criterion_name(part)
+        if name:
+            parsed.append((name, 1.0))
+    return parsed
+
+
+def _criterion_weight(
+    criterion: str, criteria_weights: list[tuple[str, float]]
+) -> float | None:
+    name = normalize_criterion_name(criterion)
+    if not name:
+        return None
+    for cname, weight in criteria_weights:
+        if name == cname:
+            return weight
+    name_tokens = set(name.split())
+    best: tuple[int, float] | None = None
+    for cname, weight in criteria_weights:
+        if not cname:
+            continue
+        cname_tokens = set(cname.split())
+        if name_tokens <= cname_tokens or cname_tokens <= name_tokens:
+            overlap = min(len(cname_tokens), len(name_tokens))
+            if best is None or overlap > best[0]:
+                best = (overlap, weight)
+    return best[1] if best else None
+
+
+def apply_criteria_weights(
+    scores: list[CriterionScore], criteria_weights: list[tuple[str, float]]
+) -> tuple[list[CriterionScore], float]:
+    """Apply weights parsed from --criteria, ignoring weights returned by the model.
+
+    Returns the scores with canonical weights attached and the weighted mean (0-100).
+    If no criterion name matches, falls back to an equal-weight mean.
+    """
+    if not scores:
+        return [], 0.0
+    matched = [
+        _criterion_weight(s.criterion, criteria_weights) if criteria_weights else None
+        for s in scores
+    ]
+    if criteria_weights and any(weight is not None for weight in matched):
+        weights = [float(weight) if weight is not None else 0.0 for weight in matched]
+    else:
+        weights = [1.0] * len(scores)
+    total_weight = sum(max(weight, 0.0) for weight in weights)
+    if total_weight <= 0:
+        weights = [1.0] * len(scores)
+        total_weight = float(len(scores))
+    value = round(
+        sum(s.score * max(weight, 0.0) for s, weight in zip(scores, weights)) / total_weight,
+        2,
+    )
+    adjusted = [
+        s.model_copy(update={"weight": round(max(weight, 0.0), 4)})
+        for s, weight in zip(scores, weights)
+    ]
+    return adjusted, value

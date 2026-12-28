@@ -199,7 +199,13 @@ class FakeArena:
         prompt_text = "\n".join(str(m.get("content", "")) for m in kwargs["messages"])
         # Fresh judge behavior follows the prompt, so fallback models also act as fresh judges.
         is_fresh_prompt = "fresh judge for a hackathon preliminary round" in prompt_text
-        role = "fresh_judge" if is_fresh_prompt else mapped_role
+        is_rebuttal_prompt = "answering critic objections BEFORE" in prompt_text
+        if is_fresh_prompt:
+            role = "fresh_judge"
+        elif is_rebuttal_prompt:
+            role = "builder_rebuttal"
+        else:
+            role = mapped_role
         self.calls.append(
             {
                 "role": role,
@@ -230,6 +236,25 @@ class FakeArena:
                     "tech_stack": ["Python"],
                     "risks": ["ideator risk"],
                     "unverified_claims": ["ideator claim"],
+                }
+            )
+        if role == "builder_rebuttal":
+            return ok_json(
+                {
+                    "rebuttals": [
+                        {
+                            "objection_id": f"r{n}-judge-1",
+                            "response": (
+                                "Feasible with a pretrained model or off-the-shelf library; "
+                                "keep the core feature."
+                            ),
+                            "feasible_approach": (
+                                "Use a pretrained model or hosted API instead of training from scratch."
+                            ),
+                            "keep_core_feature": True,
+                        }
+                    ],
+                    "core_features_to_keep": ["core feature from user idea"],
                 }
             )
         if role == "builder_user_value":

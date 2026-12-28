@@ -8,7 +8,15 @@ from conftest import FakeClock, FakeResponse, make_router_config
 from ideaarena.cli import build_parser
 from ideaarena.config import Redactor
 from ideaarena.keys import KeyPool
-from ideaarena.models import CriterionScore, Idea, ScoutItem, ScoutResult, overall_score
+from ideaarena.models import (
+    CriterionScore,
+    Idea,
+    ScoutItem,
+    ScoutResult,
+    apply_criteria_weights,
+    overall_score,
+    parse_criteria_weights,
+)
 from ideaarena.report import labels_for, render_final_md
 from ideaarena.scout import run_scout
 
@@ -95,6 +103,44 @@ def test_overall_score_weighted_and_unweighted():
     assert overall_score(scores) == 70.0
     assert overall_score([CriterionScore(criterion="A", score=60), CriterionScore(criterion="B", score=80)]) == 70.0
     assert overall_score([]) == 0.0
+
+
+def test_criteria_weights_from_criteria_text_ignore_model_weights():
+    weights = parse_criteria_weights(
+        "problem relevance 30, innovation 20, feasibility 25, impact 15, presentation 10"
+    )
+    assert weights == [
+        ("problem relevance", 30.0),
+        ("innovation", 20.0),
+        ("feasibility", 25.0),
+        ("impact", 15.0),
+        ("presentation", 10.0),
+    ]
+    assert parse_criteria_weights("Impact 40%, Feasibility 60%") == [
+        ("impact", 40.0),
+        ("feasibility", 60.0),
+    ]
+
+    scores = [
+        CriterionScore(criterion="problem_relevance", score=78, weight=1.0),
+        CriterionScore(criterion="Innovation", score=65, weight=1.0),
+        CriterionScore(criterion="feasibility", score=72, weight=1.0),
+        CriterionScore(criterion="Impact", score=70, weight=1.0),
+        CriterionScore(criterion="Presentation", score=68, weight=1.0),
+    ]
+    adjusted, total = apply_criteria_weights(scores, weights)
+    assert total == 71.7
+    assert [c.weight for c in adjusted] == [30.0, 20.0, 25.0, 15.0, 10.0]
+
+    # Model weights are ignored even when names do not match the criteria (plain mean fallback).
+    _, unmatched = apply_criteria_weights(
+        [
+            CriterionScore(criterion="A", score=60, weight=9),
+            CriterionScore(criterion="B", score=80, weight=1),
+        ],
+        parse_criteria_weights("Impact 40%, Feasibility 60%"),
+    )
+    assert unmatched == 70.0
 
 
 def test_cli_parser_defaults_and_options():

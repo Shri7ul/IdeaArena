@@ -105,7 +105,9 @@ BUILDER_META: dict[str, dict[str, Any]] = {
         "keys": "architecture, mvp_scope (list), tech_stack (list), risks (list), changes (list), unverified_claims (list)",
         "task": (
             "Design a realistic architecture, an MVP scope buildable within the time budget and team skills, a "
-            "tech stack, and risks. Cut over-ambitious parts from the MVP; be specific about what will be demoed."
+            "tech stack, and risks. Cut over-ambitious parts from the MVP; be specific about what will be demoed. "
+            "Prefer pretrained models and off-the-shelf libraries or hosted APIs over training or building models "
+            "from scratch, and say which one you would use."
         ),
     },
     "builder_innovation": {
@@ -142,6 +144,33 @@ def builder_messages(
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
+def builder_rebuttal_messages(
+    idea: Idea,
+    objections: list[dict[str, Any]],
+    inp: RunInput,
+    scout: ScoutResult,
+) -> list[dict[str, str]]:
+    system = (
+        "You are the technical-feasibility builder in a hackathon idea arena answering critic objections BEFORE "
+        "the moderator decides what to cut. For each objection id, decide whether the concern is actually "
+        "infeasible within the team skills and time budget. Explicitly consider pretrained models, off-the-shelf "
+        "libraries, hosted APIs, and open-source components before agreeing that a feature is infeasible. "
+        "Identify features from the USER'S ORIGINAL IDEA that are core and must not be removed; if a feasible "
+        "approach exists (including a pretrained model or API), say so and describe it briefly. Only set "
+        "keep_core_feature=false when no feasible approach exists within the rules, skills, and time budget. "
+        f"{NO_FACTS} {lang_instruction(inp.lang)} {JSON_ONLY} Keys: rebuttals (list of "
+        "{objection_id, response, feasible_approach, keep_core_feature (bool)}), core_features_to_keep (list)."
+    )
+    user = (
+        f"CONTEXT:\n{context_block(inp, scout)}\n\n"
+        f"USER'S ORIGINAL IDEA:\n{inp.idea.strip() or '(not provided; ideator drafted the initial idea)'}\n\n"
+        f"CURRENT IDEA (JSON):\n{_json(idea)}\n\n"
+        f"CRITIC OBJECTIONS (JSON):\n{_json(objections)}\n\n"
+        "Answer every objection id listed above. Return ONLY the JSON object."
+    )
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
 CRITIC_META: dict[str, dict[str, str]] = {
     "critic_judge": {
         "label": "harsh rejecting judge",
@@ -154,7 +183,9 @@ CRITIC_META: dict[str, dict[str, str]] = {
         "label": "technical-loophole skeptic",
         "task": (
             "Hunt technical loopholes: infeasible claims, hidden complexity, data/privacy/security issues, "
-            "scaling or demo failure modes, and mismatches with the team skills and time budget."
+            "scaling or demo failure modes, and mismatches with the team skills and time budget. Before calling "
+            "a feature infeasible, consider whether pretrained models, existing libraries, or hosted APIs could "
+            "implement it; if so, frame the objection as a risk to verify rather than a reason to cut it."
         ),
     },
     "critic_existing": {
@@ -202,6 +233,8 @@ def moderator_messages(
     objections: list[dict[str, Any]],
     inp: RunInput,
     scout: ScoutResult,
+    rebuttals: list[dict[str, Any]] | None = None,
+    core_features_to_keep: list[str] | None = None,
 ) -> list[dict[str, str]]:
     system = (
         "You are the impartial moderator of a hackathon idea arena. Rule on EVERY objection by its exact id: "
@@ -213,19 +246,29 @@ def moderator_messages(
         "unsupported numeric claims will be removed by code and penalized. Check the merged idea for "
         "contradictions with rules and target users (for example: shared record vs localStorage-only storage, "
         "English-only UI for low-literacy/Bangla users, extra hardware vs low-end phones) and avoid them. "
-        "Score the updated idea against the judging criteria: one entry per criterion with score 0-100, weight "
-        "(relative importance), and short reason. Keep updated_idea fields and each reason to 1-2 concise "
-        "sentences so the JSON fits in the token budget. architecture must be a single plain-text string "
-        "(not an object), and list fields must be lists of short strings. Do not invent facts, statistics, or citations; keep unverified "
+        "Builder rebuttals answer the critic objections, including whether pretrained models, libraries, or "
+        "hosted APIs make a feature feasible. Before removing any core feature of the USER'S ORIGINAL IDEA, "
+        "you MUST read the builder rebuttals: if a builder gives a feasible approach, keep the feature and "
+        "adopt that approach instead of cutting it. Only remove a core feature if the builder confirms it is "
+        "infeasible within the team skills and time budget or the rules forbid it. "
+        "Score the updated idea against the judging criteria: one entry per criterion with score 0-100 and a "
+        "short reason, using the criterion names from the judging criteria. Weights are applied in code from "
+        "the judging criteria, so the weight field is ignored. Keep updated_idea fields and each reason to 1-2 "
+        "concise sentences so the JSON fits in the token budget. architecture must be a single plain-text "
+        "string (not an object), and list fields must be lists of short strings. Do not invent facts, "
+        "statistics, or citations; keep unverified "
         f"claims in unverified_claims. {lang_instruction(inp.lang)} {JSON_ONLY} Keys: decisions (list of "
         "{objection_id, decision: 'accept'|'reject', reason, resolved}), updated_idea (object with keys: "
         f"{IDEA_KEYS}), criteria_scores (list of {{criterion, score, weight, reason}}), score_rationale (string)."
     )
     user = (
         f"CONTEXT:\n{context_block(inp, scout)}\n\n"
+        f"USER'S ORIGINAL IDEA:\n{inp.idea.strip() or '(not provided; ideator drafted the initial idea)'}\n\n"
         f"CURRENT IDEA (JSON):\n{_json(idea)}\n\n"
         f"OPEN ISSUES (from previous round, may be empty):\n{_issues_json(open_issues)}\n\n"
         f"BUILDER PROPOSALS (JSON):\n{_json(builder_outputs)}\n\n"
+        f"BUILDER REBUTTALS (JSON):\n{_json(rebuttals or [])}\n\n"
+        f"CORE FEATURES TO KEEP (JSON):\n{_json(core_features_to_keep or [])}\n\n"
         f"CRITIC OBJECTIONS (JSON):\n{_json(objections)}\n\n"
         "Rule on every objection id listed above. Return the JSON object."
     )
@@ -240,7 +283,8 @@ def fresh_judge_messages(idea: Idea, inp: RunInput) -> list[dict[str, str]]:
     system = (
         "You are an independent fresh judge for a hackathon preliminary round. You see ONLY the idea under "
         "review and the judging criteria; you have no debate history. Score strictly against each criterion "
-        "(0-100 each, weight = relative importance, short reason). Give a verdict "
+        "(0-100 each, short reason), using the criterion names from the judging criteria. Weights are applied "
+        "in code from the judging criteria, so the weight field is ignored. Give a verdict "
         "(strong_accept|accept|borderline|reject), short summary, strengths, weaknesses, the tough questions "
         "judges would ask, and remaining risks. For EVERY judge question you MUST provide: (1) answer: a "
         "defensible, honest answer grounded only in the idea and criteria — never reply only that proof is "
@@ -271,6 +315,7 @@ __all__ = [
     "ModeratorOutput",
     "UserValueOutput",
     "builder_messages",
+    "builder_rebuttal_messages",
     "context_block",
     "critic_messages",
     "fresh_judge_messages",

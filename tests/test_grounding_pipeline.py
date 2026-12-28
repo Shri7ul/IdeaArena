@@ -293,6 +293,119 @@ def test_unsupported_moderator_numbers_are_removed_penalized_and_not_best(tmp_pa
     assert "Score penalty" in debate
 
 
+def test_independent_judge_score_uses_weights_parsed_from_criteria(tmp_path):
+    class WeightedJudgeArena(FakeArena):
+        def __call__(self, **kwargs):
+            resp = super().__call__(**kwargs)
+            system = kwargs["messages"][0]["content"]
+            if "fresh judge for a hackathon preliminary round" in system:
+                data = json.loads(resp["choices"][0]["message"]["content"])
+                data["criteria_scores"] = [
+                    {"criterion": "problem_relevance", "score": 78, "weight": 1.0, "reason": "r"},
+                    {"criterion": "Innovation", "score": 65, "weight": 1.0, "reason": "r"},
+                    {"criterion": "feasibility", "score": 72, "weight": 1.0, "reason": "r"},
+                    {"criterion": "Impact", "score": 70, "weight": 1.0, "reason": "r"},
+                    {"criterion": "presentation", "score": 68, "weight": 1.0, "reason": "r"},
+                ]
+                return ok_json(data)
+            return resp
+
+    inp = RunInput(
+        idea="A Bangla SMS/app system for rickshaw garages and drivers",
+        theme="Tech for the informal economy in Bangladesh",
+        rules="3-member student team, working prototype required, must be usable on low-end phones",
+        criteria="problem relevance 30, innovation 20, feasibility 25, impact 15, presentation 10",
+        skills="Python, web, basic ML, ESP32",
+        time_budget="2 weeks",
+        lang="banglish",
+    )
+    arena = WeightedJudgeArena(scores=[60.0], judge_scores=[60.0])
+    cfg = make_router_config(max_rounds=1)
+    result, _ = _run(tmp_path, arena, inp=inp, cfg=cfg)
+    scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
+    r1 = scores["rounds"][0]
+
+    assert r1["raw_judge_score"] == 71.7
+    assert r1["score"] == 71.7
+    assert result.final_score == 71.7
+    assert [c["weight"] for c in r1["criteria_scores"]] == [30.0, 20.0, 25.0, 15.0, 10.0]
+    assert [c["criterion"] for c in r1["criteria_scores"]][0] == "problem_relevance"
+
+
+def test_builders_answer_infeasibility_objection_before_moderator_cuts_core_feature(tmp_path):
+    class RebuttalArena(FakeArena):
+        def __call__(self, **kwargs):
+            resp = super().__call__(**kwargs)
+            system = kwargs["messages"][0]["content"]
+            if "technical-loophole skeptic" in system and self.counts["critic_loopholes"] == 1:
+                data = json.loads(resp["choices"][0]["message"]["content"])
+                data["objections"] = [
+                    {
+                        "severity": "high",
+                        "reason": "ML risk scoring for drivers is infeasible for a 2-week student team; remove it.",
+                        "fix": "Cut ML risk scoring from the MVP.",
+                        "target": "mvp_scope",
+                    }
+                ]
+                return ok_json(data)
+            if "answering critic objections BEFORE" in system:
+                data = json.loads(resp["choices"][0]["message"]["content"])
+                data["rebuttals"] = [
+                    {
+                        "objection_id": "r1-loopholes-1",
+                        "response": "Feasible with a pretrained model; keep the core ML risk scoring feature.",
+                        "feasible_approach": "Use a pretrained scikit-learn model or hosted API.",
+                        "keep_core_feature": True,
+                    }
+                ]
+                data["core_features_to_keep"] = ["ML risk scoring for drivers"]
+                return ok_json(data)
+            return resp
+
+    inp = RunInput(
+        idea=(
+            "A Bangla SMS/app system for rickshaw garages with ML risk scoring for drivers "
+            "to predict late rent."
+        ),
+        theme="Tech for the informal economy in Bangladesh",
+        rules="3-member student team, working prototype required, must be usable on low-end phones",
+        criteria="problem relevance 30, innovation 20, feasibility 25, impact 15, presentation 10",
+        skills="Python, web, basic ML, ESP32",
+        time_budget="2 weeks",
+        lang="banglish",
+    )
+    arena = RebuttalArena(scores=[75.0], judge_scores=[75.0])
+    cfg = make_router_config(max_rounds=1)
+    result, _ = _run(tmp_path, arena, inp=inp, cfg=cfg)
+
+    rebuttal_calls = _calls(arena, "builder_rebuttal")
+    moderator_calls = _calls(arena, "moderator")
+    assert len(rebuttal_calls) == 1
+    rebuttal_prompt = _joined(rebuttal_calls[0])
+    assert "ML risk scoring for drivers" in rebuttal_prompt
+    assert "r1-loopholes-1" in rebuttal_prompt
+    assert "pretrained models" in rebuttal_prompt
+
+    # Rebuttal happens before the moderator rules on the objection.
+    roles = [c["role"] for c in arena.calls]
+    assert roles.index("builder_rebuttal") < roles.index("moderator")
+
+    mod_prompt = _joined(moderator_calls[0])
+    assert "USER'S ORIGINAL IDEA" in mod_prompt
+    assert "Use a pretrained scikit-learn model or hosted API." in mod_prompt
+    assert "ML risk scoring for drivers" in mod_prompt
+    assert "Before removing any core feature" in mod_prompt
+
+    scores = json.loads(result.scores_path.read_text(encoding="utf-8"))
+    r1 = scores["rounds"][0]
+    assert r1["builder_rebuttals"]["rebuttals"][0]["objection_id"] == "r1-loopholes-1"
+    assert "pretrained model" in r1["builder_rebuttals"]["rebuttals"][0]["response"]
+    assert r1["builder_rebuttals"]["core_features_to_keep"] == ["ML risk scoring for drivers"]
+    debate = result.debate_path.read_text(encoding="utf-8")
+    assert "Builder rebuttals" in debate
+    assert "pretrained scikit-learn model" in debate
+
+
 def test_contradictions_are_detected_in_merged_idea_and_carried_to_next_round(tmp_path):
     class ContradictionArena(FakeArena):
         def __call__(self, **kwargs):
